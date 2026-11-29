@@ -71,6 +71,8 @@ Todo en español; móvil primero; versión en `VERSION` y en cada commit («1.0.
 
 ## Pendiente / ideas
 
+- **Enlace del WhatsApp no se puede pulsar entero** (visto en 1.0.1 probando por IP): WhatsApp solo enlazó `192.168.1.14:8001` y dejó fuera `/s/_l52iz…`. Causas: (1) sin `AMIGO_BASE_URL` el enlace sale con `http://IP:puerto`, que WhatsApp enlaza mal; con el dominio `https://…` debería ir bien; (2) los tokens pueden empezar por `_` o llevar `-`, que algunos detectores de enlaces cortan. Arreglo previsto: tokens y secretos solo con letras y números (sin `_` ni `-`), sin cambiar los ya creados, el enlace en su propia línea y comprobarlo en WhatsApp Android e iOS con el dominio.
+
 - Publicar en NPM + Cloudflare y poner `AMIGO_BASE_URL`.
 - Aviso por Telegram cuando todos hayan abierto su secreto.
 - Envío masivo sin ir uno a uno (imposible sin la API de WhatsApp Business).
