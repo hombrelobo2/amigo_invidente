@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block titulo %}Ajustes · Panel{% endblock %}
+{% block contenido %}
+<section style="max-width:720px; margin-inline:auto">
+  <form method="post" class="tarjeta">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <h2>Ajustes</h2>
+
+    <div class="campo">
+      <label for="titulo">Título</label>
+      <input type="text" id="titulo" name="titulo" maxlength="120" value="{{ aj.titulo }}">
+    </div>
+    <div class="campo">
+      <label for="texto">Texto de bienvenida</label>
+      <textarea id="texto" name="texto" maxlength="2000">{{ aj.texto }}</textarea>
+    </div>
+    <div class="dos-col">
+      <div class="campo">
+        <label for="presupuesto">Presupuesto del regalo</label>
+        <input type="text" id="presupuesto" name="presupuesto" maxlength="40" value="{{ aj.presupuesto }}" placeholder="20 €">
+        <div class="ayuda">Texto libre: «20 €», «entre 15 y 20 €»… Vacío = no se muestra.</div>
+      </div>
+      <div class="campo">
+        <label for="fecha_entrega">Día de la entrega</label>
+        <input type="text" id="fecha_entrega" name="fecha_entrega" maxlength="80" value="{{ aj.fecha_entrega }}" placeholder="viernes 19 de diciembre, en la comida">
+      </div>
+    </div>
+
+    <h3 style="margin-top:10px" id="cuenta">⏳ Plazo y cuenta atrás</h3>
+    <div class="dos-col">
+      <div class="campo">
+        <label for="cierre_dt">Cierre de inscripciones</label>
+        <input type="datetime-local" id="cierre_dt" name="cierre_dt" value="{{ aj.cierre_dt }}">
+      </div>
+      <div class="campo">
+        <label for="entrega_dt">Fecha y hora de la entrega</label>
+        <input type="datetime-local" id="entrega_dt" name="entrega_dt" value="{{ aj.entrega_dt }}">
+        <div class="ayuda">Solo para la cuenta atrás. En la web se muestra el texto de «Día de la entrega».</div>
+      </div>
+    </div>
+    <label style="font-weight:400; display:flex; gap:8px; align-items:flex-start; margin-bottom:14px">
+      <input type="checkbox" name="cierre_auto" value="1" {{ 'checked' if aj.cierre_auto == '1' }} style="margin-top:4px">
+      <span>🔒 Cerrar las inscripciones automáticamente al llegar la hora de cierre</span></label>
+    <p class="ayuda" style="margin:-4px 0 8px">Cuenta atrás en la portada (baja segundo a segundo):</p>
+    <div class="opciones-cuenta">
+      {% for v, t in [('no', 'Desactivada'), ('cierre', 'Hasta el cierre de inscripciones'), ('entrega', 'Hasta la entrega de regalos')] %}
+      <label><input type="radio" name="cuenta_atras" value="{{ v }}" {{ 'checked' if aj.cuenta_atras == v }}> {{ t }}</label>
+      {% endfor %}
+    </div>
+
+    <h3 style="margin-top:22px">👀 Portada</h3>
+    <label style="font-weight:400; display:flex; gap:8px; align-items:flex-start; margin-bottom:8px">
+      <input type="checkbox" name="mostrar_apuntados" value="1" {{ 'checked' if aj.mostrar_apuntados }} style="margin-top:4px">
+      <span>Enseñar quién se ha apuntado (nombre e inicial del apellido). Si no, solo el número.</span></label>
+    <label style="font-weight:400; display:flex; gap:8px; align-items:flex-start; margin-bottom:18px">
+      <input type="checkbox" name="pedir_deseos" value="1" {{ 'checked' if aj.pedir_deseos }} style="margin-top:4px">
+      <span>Ofrecer escribir pistas de regalo al apuntarse (siempre se pueden escribir desde el enlace personal).</span></label>
+
+    <button class="btn bloque-movil">💾 Guardar ajustes</button>
+  </form>
+
+  <form method="post" class="tarjeta" style="margin-top:16px; scroll-margin-top:120px" id="telegram">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <h3>🔔 Avisos por Telegram</h3>
+    <p class="ayuda" style="margin-top:-4px">Un mensaje con cada inscripción nueva y, si quieres, la copia de seguridad cada noche.
+      {% if aj.telegram_token and aj.telegram_chats %}<b style="color:var(--abeto)">Activados.</b>{% else %}Desactivados.{% endif %}</p>
+
+    {% if tg_msgs %}<div class="avisos" style="margin:10px 0 14px">{% for tipo, m in tg_msgs %}<div class="aviso {{ tipo }}">{{ m }}</div>{% endfor %}</div>{% endif %}
+
+    <details class="plegable" style="margin-bottom:12px" {{ 'open' if not aj.telegram_token }}>
+      <summary>Cómo crear el bot (2 minutos)</summary>
+      <ol class="ayuda" style="margin:8px 0 0 18px; display:grid; gap:4px">
+        <li>En Telegram abre <b>@BotFather</b>, escribe <code>/newbot</code> y ponle un nombre (por ejemplo «Amigo Invidente»).</li>
+        <li>Copia el <b>token</b> que te da y pégalo aquí debajo.</li>
+        <li>Abre el chat de tu bot y pulsa <b>Iniciar</b>. Para avisar a varios organizadores, crea un grupo, añade el bot y escribid <code>/start</code>.</li>
+        <li>Pulsa <b>Detectar chats</b> y luego <b>Enviar prueba</b>.</li>
+      </ol>
+    </details>
+    <div class="campo">
+      <label for="telegram_token">Token del bot</label>
+      <input type="password" id="telegram_token" name="telegram_token" maxlength="100" autocomplete="off"
+             placeholder="{{ '•••••••• guardado (vacío = mantener)' if aj.telegram_token else '123456789:AA…' }}">
+      {% if aj.telegram_token %}<label style="font-weight:400; margin-top:6px"><input type="checkbox" name="telegram_quitar" value="1"> Quitar el token (desactiva los avisos)</label>{% endif %}
+    </div>
+    <div class="campo">
+      <label for="telegram_chats">Chats que reciben los avisos</label>
+      <input type="text" id="telegram_chats" name="telegram_chats" maxlength="300" value="{{ aj.telegram_chats }}" placeholder="Se rellena con «Detectar chats»">
+      <div class="ayuda">IDs separados por comas. Los de grupos empiezan por «-».</div>
+    </div>
+    <label style="font-weight:400; display:flex; gap:8px; align-items:flex-start; margin-bottom:14px">
+      <input type="checkbox" name="telegram_copia" value="1" {{ 'checked' if aj.telegram_copia == '1' }} style="margin-top:4px">
+      <span>💾 <b>Enviar la copia de seguridad cada noche</b> (a las 03:00, solo si ha cambiado algo).</span></label>
+    <div class="botones acciones-pagina">
+      <button class="btn" name="accion" value="tg_guardar">💾 Guardar</button>
+      <button class="btn sec" name="accion" value="tg_detectar">🔍 Detectar chats</button>
+      <button class="btn sec" name="accion" value="tg_prueba">📨 Enviar prueba</button>
+      <button class="btn sec" name="accion" value="tg_copia">📦 Enviar copia ahora</button>
+    </div>
+    <p class="ayuda" style="margin-top:8px">Cada botón guarda también lo que hayas escrito arriba.</p>
+  </form>
+
+  <div class="tarjeta" style="margin-top:16px" id="copias">
+    <h3>💾 Copia de seguridad</h3>
+    <p class="ayuda" style="margin-top:-4px">Todo en un .zip: participantes, pistas, exclusiones, el resultado del sorteo y los ajustes (incluido el token de Telegram). <b>Quien abra la copia puede ver quién regala a quién</b>: guárdala en sitio seguro.</p>
+    <a class="btn oro bloque-movil" href="{{ url_for('admin_copia') }}">⬇️ Descargar copia (.zip)</a>
+
+    <form method="post" action="{{ url_for('admin_importar') }}" enctype="multipart/form-data" style="margin-top:18px"
+          data-confirmar="Se van a SUSTITUIR todos los datos actuales por los de la copia. Lo de ahora se guardará en el servidor por si acaso. ¿Seguir?">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label>Importar una copia</label>
+      <input type="file" id="copia" name="copia" accept=".zip,application/zip" class="oculto-accesible">
+      <label for="copia" class="btn sec bloque-movil" style="font-weight:600">📂 Elegir archivo .zip</label>
+      <span class="ayuda" id="copia-nombre"></span>
+      <label style="font-weight:400; display:flex; gap:8px; align-items:flex-start; margin:12px 0">
+        <input type="checkbox" name="confirmo" value="1" style="margin-top:4px">
+        <span>Entiendo que se <b>sustituyen todos los datos</b> actuales por los de la copia.</span></label>
+      <button class="btn bloque-movil">⬆️ Importar copia</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

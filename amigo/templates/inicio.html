@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block cabecera %}{% with lema = aj.texto, cta = not persona %}{% include "_cabecera.html" %}{% endwith %}{% endblock %}
+{% block contenido %}
+
+{% if persona %}
+<div class="aviso info saludo">
+  <span>👋 Hola, <b>{{ persona.nombre }}</b>:
+    {% if aj.sorteado and persona.secreto %}¡ya tienes amigo invidente!{% else %}estás dentro del amigo invidente.{% endif %}</span>
+  <span class="botones">
+    {% if aj.sorteado and persona.secreto %}<a class="btn peq" href="{{ url_for('secreto', secreto=persona.secreto) }}">🙈 Ver a quién le regalo</a>
+    {% else %}<a class="btn peq" href="{{ url_for('yo', token=persona.token) }}">Mi inscripción</a>{% endif %}
+    <a class="peq" href="{{ url_for('olvidar') }}">¿No eres {{ persona.nombre.split()[0] }}?</a></span>
+</div>
+{% endif %}
+
+<section>
+  <div class="titulo-seccion"><h2>Cómo funciona</h2></div>
+  <ol class="pasos">
+    <li><span class="n">1</span><div><b>Te apuntas</b><p class="muted">Con tu nombre, apellidos y móvil{% if aj.pedir_deseos %}. Si quieres, deja pistas de lo que te gustaría{% endif %}.</p></div></li>
+    <li><span class="n">2</span><div><b>Se cierra el plazo{% if aj.cierre_txt %} el {{ aj.cierre_txt }}{% endif %}</b><p class="muted">Y se hace el sorteo: a cada uno le toca otra persona, nunca uno mismo.</p></div></li>
+    <li><span class="n">3</span><div><b>Te llega un WhatsApp</b><p class="muted">Con un enlace secreto: solo tú ves a quién le regalas{% if aj.presupuesto %} (presupuesto {{ aj.presupuesto }}){% endif %}.</p></div></li>
+  </ol>
+</section>
+
+{% if aj.mostrar_apuntados and apuntados %}
+<section>
+  <div class="titulo-seccion"><h2>Ya estamos {{ apuntados|length }}</h2></div>
+  <div class="apuntados">
+    {% for p in apuntados %}<span class="chip-persona">{{ nombre_corto(p.nombre) }}</span>{% endfor %}
+  </div>
+</section>
+{% elif apuntados %}
+<section class="centro"><div class="cifra-sola"><b>{{ apuntados|length }}</b><span>apuntados</span></div></section>
+{% endif %}
+
+<section>
+  {% if aj.sorteado %}
+    <div class="tarjeta centro">
+      <div style="font-size:2.6rem">🎲</div>
+      <h3>¡El sorteo ya está hecho!</h3>
+      <p class="muted">Cada participante recibe por WhatsApp su enlace secreto. Si no te ha llegado, avisa a un organizador.</p>
+    </div>
+  {% elif aj.abierta and (not persona or request.args.get('otra')) %}
+    <div style="max-width:560px; margin-inline:auto">{% include "_formulario.html" %}</div>
+  {% elif aj.abierta %}
+    <p class="centro peq"><a href="{{ url_for('inicio', otra=1) }}#apuntarse">¿Apuntas a otra persona desde este móvil?</a></p>
+  {% else %}
+    <div class="tarjeta centro">
+      <h3>Las inscripciones están cerradas</h3>
+      <p class="muted">En breve se hace el sorteo y te llegará el WhatsApp con tu amigo invidente.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

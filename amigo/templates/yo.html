@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block titulo %}Mi inscripción · {{ aj.titulo }}{% endblock %}
+{% block cabecera %}{% with titulo = 'Mi inscripción', lema = None, cta = False %}{% include "_cabecera.html" %}{% endwith %}{% endblock %}
+{% block contenido %}
+
+{% if nuevo %}
+<div class="aviso ok" style="margin-top:18px">✅ ¡Apuntado/a! Cuando se cierre el plazo te llegará un WhatsApp con tu amigo invidente.</div>
+{% endif %}
+
+<section>
+  <div class="ticket">
+    <div class="izq">
+      <div class="adorno">{{ aj.titulo }}</div>
+      <div class="nombre">{{ persona.nombre }}</div>
+      <p style="margin:.6em 0 0; opacity:.9">📱 {{ persona.telefono or 'sin móvil' }}</p>
+    </div>
+    <div class="der">
+      {% if aj.sorteado and persona.secreto %}<div><div class="grande">🎁</div><div class="peq">¡ya tienes amigo!</div></div>
+      {% else %}<div><div class="grande">✓</div><div class="peq">apuntado/a</div></div>{% endif %}
+    </div>
+  </div>
+</section>
+
+{% if aj.sorteado and persona.secreto %}
+<section>
+  <a class="btn grande oro" href="{{ url_for('secreto', secreto=persona.secreto) }}">🙈 Ver a quién le regalo</a>
+</section>
+{% endif %}
+
+<section>
+  <form method="post" action="{{ url_for('yo_deseos', token=persona.token) }}" class="tarjeta">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <h3>🎈 Mis pistas</h3>
+    <p class="muted">Lo que te gustaría (o lo que no). Las ve solo quien te regala, y las puedes cambiar hasta el día de la entrega.</p>
+    <div class="campo">
+      <textarea name="deseos" maxlength="800" rows="4" aria-label="Mis pistas"
+                placeholder="Me encanta el café, leo novela negra, nada de colonias…">{{ persona.deseos }}</textarea>
+    </div>
+    <button class="btn bloque-movil">💾 Guardar pistas</button>
+  </form>
+</section>
+
+<section>
+  <div class="tarjeta">
+    <h3>Guarda tu enlace personal</h3>
+    <p class="muted">Con él vuelves aquí desde cualquier móvil. No lo compartas.</p>
+    <div class="dato" style="margin-bottom:12px"><div style="min-width:0"><small>Tu enlace</small><b class="peq" style="font-weight:600">{{ enlace }}</b></div></div>
+    <div class="botones">
+      <button class="btn oro" type="button" data-copiar="{{ enlace }}">Copiar enlace</button>
+      <button class="btn sec" type="button" data-compartir="{{ enlace }}" data-texto="Mi inscripción en {{ aj.titulo }}:">Guardármelo en WhatsApp</button>
+    </div>
+  </div>
+</section>
+
+{% if aj.abierta and not aj.sorteado %}
+<section class="centro">
+  <form method="post" action="{{ url_for('yo_baja', token=persona.token) }}" data-confirmar="¿Seguro que quieres borrarte del amigo invidente?">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <button class="btn fantasma peq">Borrarme del amigo invidente</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

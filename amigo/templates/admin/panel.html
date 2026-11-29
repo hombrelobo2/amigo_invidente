@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block titulo %}Participantes · Panel{% endblock %}
+{% block contenido %}
+<section>
+  <div class="cifras cifras-4">
+    <div class="cifra"><b>{{ personas|length }}</b><span>apuntados</span></div>
+    <div class="cifra"><b>{{ con_pistas }}</b><span>con pistas</span></div>
+    <div class="cifra"><b class="{{ 'negativo' if sin_movil }}">{{ sin_movil }}</b><span>sin móvil válido</span></div>
+    <div class="cifra"><b>{{ '✓' if aj.sorteado else '—' }}</b><span>{{ 'sorteo hecho' if aj.sorteado else 'sin sortear' }}</span></div>
+  </div>
+</section>
+
+<section>
+  <div class="tarjeta estado-inscripcion">
+    <div>
+      {% if aj.sorteado %}<b>🎲 Sorteo hecho</b> <span class="muted peq">el {{ aj.sorteo_hecho }}</span>
+      {% elif aj.abierta %}<b>🟢 Inscripciones abiertas</b>{% if aj.cierre_txt and aj.cierre_auto == '1' %} <span class="muted peq">· se cierran solas el {{ aj.cierre_txt }}</span>{% endif %}
+      {% else %}<b>🔒 Inscripciones cerradas</b>{% if aj.cerrada_auto %} <span class="muted peq">(automáticamente, {{ aj.cierre_txt }})</span>{% endif %}{% endif %}
+    </div>
+    <div class="botones acciones-pagina">
+      {% if not aj.sorteado %}
+      <form method="post" action="{{ url_for('admin_estado') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="valor" value="{{ 'cerrada' if aj.abierta else 'abierta' }}">
+        <button class="btn {{ 'sec' if aj.abierta else 'verde' }}">{{ '🔒 Cerrar inscripciones' if aj.abierta else '🔓 Reabrir inscripciones' }}</button>
+      </form>
+      {% endif %}
+      {% if not aj.abierta or aj.sorteado %}<a class="btn oro" href="{{ url_for('admin_sorteo') }}">🎲 Ir al sorteo</a>{% endif %}
+      <a class="btn sec" href="{{ url_for('admin_csv') }}">⬇️ CSV</a>
+    </div>
+  </div>
+</section>
+
+{% if not aj.sorteado %}
+<section>
+  <details class="tarjeta plegable">
+    <summary>➕ Apuntar a alguien a mano</summary>
+    <form method="post" action="{{ url_for('admin_alta') }}" style="margin-top:14px">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <div class="dos-col">
+        <div class="campo"><label for="nombre-nuevo">Nombre y apellidos</label>
+          <input type="text" id="nombre-nuevo" name="nombre" maxlength="60" required placeholder="Ana García López"></div>
+        <div class="campo"><label for="tel-manual">Móvil</label>
+          <input type="tel" id="tel-manual" name="telefono" maxlength="20" placeholder="600 123 456"></div>
+      </div>
+      <div class="campo"><label for="deseos-manual">Pistas <span class="muted peq">(opcional)</span></label>
+        <textarea id="deseos-manual" name="deseos" maxlength="800" rows="2"></textarea></div>
+      <button class="btn">Añadir</button>
+    </form>
+  </details>
+</section>
+{% endif %}
+
+<section id="personas">
+  <div class="titulo-seccion"><h2>Participantes</h2><span class="muted peq">{{ personas|length }} personas</span></div>
+  <div class="tarjeta tabla-env">
+    <table class="tabla tarjetas-movil">
+      <thead><tr><th>Nombre y móvil</th><th>Pistas</th><th>Enlace</th><th></th></tr></thead>
+      <tbody>
+      {% for p in personas %}
+      <tr>
+        <td class="principal">
+          <form method="post" action="{{ url_for('admin_persona', pid=p.id) }}" style="display:flex; gap:6px; align-items:center">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <input type="text" name="nombre" value="{{ p.nombre }}" class="inline-input" maxlength="60" style="min-width:160px" aria-label="Nombre">
+            <input type="tel" name="telefono" value="{{ p.telefono }}" class="inline-input tel" maxlength="20" placeholder="Móvil" aria-label="Móvil de {{ p.nombre }}">
+            <button class="btn sec peq" title="Guardar">💾</button>
+          </form>
+          {% if p.nombre.casefold() in repetidos %}<div class="repetido">⚠ Nombre repetido: ¿es la misma persona?</div>{% endif %}
+          {% if telefono_wa(p.telefono) in repetidos %}<div class="repetido">⚠ Móvil repetido</div>{% endif %}
+          {% if not telefono_wa(p.telefono) %}<div class="repetido">⚠ Sin móvil válido: no le llegará el WhatsApp</div>{% endif %}
+        </td>
+        <td>{% if p.deseos %}<details class="plegable"><summary class="peq">🎈 Ver pistas</summary><p class="pistas peq">{{ p.deseos }}</p></details>{% else %}<span class="muted peq">sin pistas</span>{% endif %}</td>
+        <td class="acciones-persona" style="white-space:nowrap">
+          {% set wa = wa_enlace_personal(p) %}
+          {% if wa and not aj.sorteado %}<a class="btn wa peq" href="{{ wa }}" target="_blank" rel="noopener" title="Mandarle su enlace personal">💬 Su enlace</a>{% endif %}
+          <button class="btn sec peq" type="button" data-copiar="{{ url_externa('yo', token=p.token) }}">🔗 Copiar</button>
+        </td>
+        <td>
+          {% if not aj.sorteado %}
+          <form method="post" action="{{ url_for('admin_persona', pid=p.id) }}" data-confirmar="¿Borrar a {{ p.nombre }}?">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="borrar">
+            <button class="btn fantasma peq">Borrar</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="centro muted" style="padding:30px">Aún no se ha apuntado nadie. Manda el enlace de la web por WhatsApp.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

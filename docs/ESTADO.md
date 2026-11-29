@@ -1,0 +1,67 @@
+# Amigo Invidente · Estado del proyecto
+
+Amigo invisible de la empresa desde el móvil: la gente se apunta con nombre, apellidos y móvil; al cerrar el plazo se sortea y cada uno recibe por WhatsApp un enlace secreto con la persona a la que regala.
+
+- **Repo:** https://github.com/hombrelobo2/amigo_invidente (rama `main`, GPL-3.0, «Code por Hombrelobo»)
+- **Origen:** fork de CestaOLA 1.3.1 (`659e1e6`): misma estética, CSRF, cookie de persona, cuenta atrás, cierre automático, Telegram y copias.
+- **Versión actual:** 1.0.0
+
+---
+
+## Despliegue previsto (mismo LXC 114 que CestaOLA y Home Dojo)
+
+| | |
+|---|---|
+| Puerto | **8001** (8000 = CestaOLA, 8080/8443 = Home Dojo). `install.sh` avisa si está ocupado; `PUERTO=8002` para cambiarlo |
+| Servicio / usuario | `amigo` / `amigo` |
+| Código / datos | `/opt/amigo` · `/var/lib/amigo` (`amigo.db`, `copias/`) |
+| Configuración | `/etc/amigo/amigo.env`: `AMIGO_ADMIN_PASSWORD`, `AMIGO_SECRET_KEY`, `AMIGO_BASE_URL`, `AMIGO_COOKIE_SECURE`, `AMIGO_DATA` |
+| Cookies | `amigo_persona` (persona del móvil) y `amigo_sesion` (sesión): no chocan con CestaOLA |
+| Temporizador | `amigo-copia.timer` a las 03:10 (CestaOLA usa las 03:00) |
+| Publicación | Pendiente: host nuevo en NPM (192.168.1.4) → `http://192.168.1.14:8001`, Let's Encrypt, Force SSL; CNAME en Cloudflare |
+
+---
+
+## Estructura
+
+```
+amigo/__init__.py   create_app(): rutas públicas y de admin, CSRF, WhatsApp, Telegram, versión
+amigo/db.py         esquema, migraciones, ajustes(), fechas en español
+amigo/sorteo.py     reparto: un solo círculo si se puede; si no, cualquier reparto válido (vuelta atrás)
+amigo/telegram.py   avisos de inscripción, detectar chats, envío de la copia
+amigo/copias.py     exportar/importar .zip (solo la BD), huella de cambios
+amigo/nocturna.py   copia nocturna por Telegram (python -m amigo.nocturna [--forzar])
+amigo/templates/    base, inicio, _formulario, _cabecera, yo, secreto, error, admin/{login,panel,sorteo,ajustes}
+amigo/static/       estilo.css (crema/oro con verde abeto de protagonista), app.js
+deploy/             install.sh, actualizar.sh, instalar-servicios.sh, copia.sh, *.service, *.timer
+tests/test_app.py   prueba de extremo a extremo
+```
+
+### Modelo de datos
+- `ajustes`: título, texto, `presupuesto` (texto), `fecha_entrega` (texto), `cuenta_atras` (no|cierre|entrega), `cierre_dt`, `entrega_dt`, `cierre_auto`, `estado` (abierta|cerrada), `mostrar_apuntados`, `pedir_deseos`, `sorteo_hecho` (fecha o ''), `telegram_*`.
+- `personas(id, nombre, token, telefono, deseos, secreto, enviado, visto, creado)`: `token` = enlace personal `/yo/<token>`; `secreto` = enlace oculto `/s/<secreto>`, nuevo en cada sorteo.
+- `exclusiones(a_id, b_id)` con `a_id < b_id`: no se tocan en ningún sentido.
+- `asignaciones(da_id, recibe_id)`.
+
+## Funcionalidades (1.0.0)
+
+**Público:** cabecera con estado, presupuesto, entrega y cuenta atrás; «Cómo funciona» en 3 pasos; quién se ha apuntado (nombre + inicial) o solo el número; formulario (nombre y apellidos obligatorios, móvil obligatorio y único, pistas opcionales). `/yo/<token>`: pistas editables siempre, guardar enlace, borrarse mientras esté abierto, botón al secreto tras el sorteo. `/s/<secreto>`: sobre que se toca para descubrir el nombre, pistas del amigo (se actualizan si las cambia), presupuesto y entrega. Marca `visto` la primera vez.
+
+**Panel:** Participantes (cifras, cerrar/reabrir, alta manual, editar nombre/móvil, ver pistas, 💬 mandar el enlace personal, CSV sin resultado) · Sorteo (exclusiones, sortear con inscripciones cerradas y ≥3 personas, 💬 Enviar por persona → marca enviado y abre wa.me, progreso enviados/abiertos, anular con confirmación) · Ajustes (textos, plazo, cuenta atrás, portada, Telegram, copia).
+
+## Decisiones
+
+- **Nadie ve el resultado en el panel.** El mensaje de WhatsApp no lleva el nombre del amigo. Si un admin con sesión abre un `/s/…`, se le pide confirmar («Soy X, enséñamelo») y no cuenta como visto. La copia `.zip` y la BD sí contienen el resultado (se avisa en Ajustes).
+- Con el sorteo hecho no se puede reabrir, dar de alta ni borrar: hay que **anular** (los enlaces secretos antiguos dejan de valer y hay que reenviar).
+- Reabrir a mano con el cierre automático vencido desactiva el cierre automático.
+- Páginas `/yo`, `/s` y admin con `Cache-Control: no-store` y `Referrer-Policy: no-referrer`.
+
+## Convenciones (las de CestaOLA)
+
+Todo en español; móvil primero; versión en `VERSION` y en cada commit («1.0.1: …»); migraciones con `ALTER TABLE` si falta columna; CSRF en todos los POST; **no cambiar las 5 primeras líneas de `deploy/actualizar.sh`**; antes de subir `python3 tests/test_app.py` y capturas a 390 px si cambia algo visual; commits como `hombrelobo2 <hombrelobo2@users.noreply.github.com>` con co-autoría de Claude.
+
+## Pendiente / ideas
+
+- Publicar en NPM + Cloudflare y poner `AMIGO_BASE_URL`.
+- Aviso por Telegram cuando todos hayan abierto su secreto.
+- Envío masivo sin ir uno a uno (imposible sin la API de WhatsApp Business).

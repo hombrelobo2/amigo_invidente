@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block titulo %}Sorteo · Panel{% endblock %}
+{% block contenido %}
+<section>
+  <div class="titulo-seccion">
+    <h2>El sorteo</h2>
+    <span class="muted peq">{{ personas|length }} participantes</span>
+  </div>
+
+  {% if not aj.sorteado %}
+    {% if aj.abierta %}
+    <div class="aviso info">Las inscripciones siguen abiertas. Ciérralas desde <a href="{{ url_for('admin') }}">Participantes</a>
+      {% if aj.cierre_txt and aj.cierre_auto == '1' %}o espera al cierre automático ({{ aj.cierre_txt }}){% endif %} para poder sortear.</div>
+    {% endif %}
+
+    <div class="tarjeta" id="exclusiones">
+      <h3>🚫 Quién no puede tocarse</h3>
+      <p class="muted peq">Parejas, compañeros que se sientan juntos… Esas dos personas no se regalarán entre sí (en ningún sentido).</p>
+      {% if exclusiones %}
+      <ul class="lista-compras">
+        {% for e in exclusiones %}
+        <li><div class="que"><b>{{ e.a_nombre }}</b> ✕ <b>{{ e.b_nombre }}</b></div>
+          <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <input type="hidden" name="accion" value="quitar_exclusion"><input type="hidden" name="a" value="{{ e.a_id }}"><input type="hidden" name="b" value="{{ e.b_id }}">
+            <button class="btn fantasma peq">Quitar</button></form></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if personas|length >= 2 %}
+      <form method="post" class="fila-exclusion">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="excluir">
+        <select name="a" aria-label="Primera persona" required><option value="">Persona…</option>{% for p in personas %}<option value="{{ p.id }}">{{ p.nombre }}</option>{% endfor %}</select>
+        <span>✕</span>
+        <select name="b" aria-label="Segunda persona" required><option value="">…y persona</option>{% for p in personas %}<option value="{{ p.id }}">{{ p.nombre }}</option>{% endfor %}</select>
+        <button class="btn sec">Añadir</button>
+      </form>
+      {% endif %}
+    </div>
+
+    <form method="post" class="tarjeta centro" style="margin-top:16px"
+          data-confirmar="Se va a hacer el sorteo con {{ personas|length }} personas. ¿Seguir?">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="sortear">
+      <div style="font-size:2.6rem">🎲</div>
+      <h3>Hacer el sorteo</h3>
+      <p class="muted">A cada persona le toca otra, formando un único círculo siempre que se pueda (nadie se regala «en pareja»).
+        Nadie, tampoco los organizadores, ve el resultado: solo se envía a cada uno su enlace secreto.</p>
+      <button class="btn grande oro" {{ 'disabled' if aj.abierta or personas|length < 3 }}>🎲 Sortear ahora</button>
+      {% if personas|length < 3 %}<p class="ayuda">Hacen falta al menos 3 personas.</p>{% endif %}
+    </form>
+
+  {% else %}
+    <div class="tarjeta" id="envios">
+      <div class="progreso-envios">
+        <div class="cifra"><b>{{ enviados }}/{{ personas|length }}</b><span>WhatsApp enviados</span></div>
+        <div class="cifra"><b>{{ vistos }}/{{ personas|length }}</b><span>ya lo han abierto 👀</span></div>
+      </div>
+      <p class="muted peq">Pulsa 💬 en cada persona: se abre WhatsApp con su mensaje y su enlace secreto ya escritos; solo tienes que darle a enviar.
+        El mensaje <b>no</b> dice a quién le regala, así que puedes mandarlo sin enterarte.</p>
+      <ul class="lista-compras lista-envios">
+        {% for p in personas %}
+        <li id="p-{{ p.id }}">
+          <div class="que">
+            <b>{{ p.nombre }}</b>
+            <div class="peq muted">{{ p.telefono or 'sin móvil' }}
+              {% if p.visto %} · <span class="estado confirmado">👀 abierto {{ p.visto[5:16] }}</span>
+              {% elif p.enviado %} · <span class="estado pendiente">✓ enviado {{ p.enviado[5:16] }}</span>{% endif %}</div>
+          </div>
+          {% if telefono_wa(p.telefono) %}
+          <form method="post" action="{{ url_for('admin_enviar', pid=p.id) }}" target="_blank" data-enviado>
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button class="btn wa peq">💬 {{ 'Reenviar' if p.enviado else 'Enviar' }}</button>
+          </form>
+          {% if p.enviado and not p.visto %}
+          <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="desmarcar"><input type="hidden" name="pid" value="{{ p.id }}">
+            <button class="btn fantasma peq" title="Quitar la marca de enviado">↺</button></form>
+          {% endif %}
+          {% else %}<a class="btn sec peq" href="{{ url_for('admin') }}#personas">Poner móvil</a>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <details class="tarjeta plegable" style="margin-top:16px">
+      <summary>⚠️ Anular el sorteo</summary>
+      <form method="post" style="margin-top:12px" data-confirmar="Se borra el resultado y los enlaces secretos enviados dejan de valer. ¿Seguro?">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="anular">
+        <p class="muted peq">Para añadir o quitar a alguien, o cambiar exclusiones. Después habrá que sortear y mandar los WhatsApp otra vez
+          (los enlaces antiguos dejan de funcionar).</p>
+        <label style="font-weight:400; display:flex; gap:8px; align-items:flex-start; margin:10px 0">
+          <input type="checkbox" name="confirmo" value="1" style="margin-top:4px"><span>Entiendo que hay que repetir los envíos.</span></label>
+        <button class="btn fantasma">Anular sorteo</button>
+      </form>
+    </details>
+  {% endif %}
+</section>
+{% endblock %}

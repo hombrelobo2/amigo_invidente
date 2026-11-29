@@ -1,0 +1,26 @@
+<form method="post" action="{{ url_for('apuntarse') }}" class="tarjeta" id="apuntarse">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <input type="text" name="web" class="trampa" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <h3>Me apunto</h3>
+  <div class="campo">
+    <label for="nombre">Nombre y apellidos</label>
+    <input type="text" id="nombre" name="nombre" required minlength="4" maxlength="60" autocomplete="name"
+           placeholder="Ana García López">
+    <div class="ayuda">Así sabrá quien te regale que eres tú (y no otra Ana).</div>
+  </div>
+  <div class="campo">
+    <label for="telefono">Tu móvil</label>
+    <input type="tel" id="telefono" name="telefono" required maxlength="20" autocomplete="tel" inputmode="tel"
+           placeholder="600 123 456">
+    <div class="ayuda">Solo lo ven los organizadores, para mandarte por WhatsApp a quién le regalas.</div>
+  </div>
+  {% if aj.pedir_deseos %}
+  <div class="campo">
+    <label for="deseos">Pistas para tu amigo invidente <span class="muted peq">(opcional)</span></label>
+    <textarea id="deseos" name="deseos" maxlength="800" rows="3"
+              placeholder="Me encanta el café, leo novela negra, nada de colonias…"></textarea>
+    <div class="ayuda">Las verá quien te regale. Puedes cambiarlas luego desde tu enlace.</div>
+  </div>
+  {% endif %}
+  <button class="btn grande" type="submit">🎁 Apuntarme</button>
+</form>

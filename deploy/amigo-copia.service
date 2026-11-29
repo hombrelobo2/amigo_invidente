@@ -1,0 +1,17 @@
+[Unit]
+Description=Amigo Invidente - copia nocturna por Telegram
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=amigo
+Group=amigo
+WorkingDirectory=/opt/amigo
+EnvironmentFile=/etc/amigo/amigo.env
+ExecStart=/opt/amigo/.venv/bin/python -m amigo.nocturna
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/amigo

@@ -1,0 +1,201 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Amigo Invidente · Code por Hombrelobo
+"""Prueba de extremo a extremo:  python3 tests/test_app.py   (o  python -m pytest -q)"""
+import io
+import os
+import re
+import sys
+import tempfile
+from urllib.parse import unquote
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, RAIZ)
+
+from amigo import create_app, telefono_wa  # noqa: E402
+from amigo import sorteo as S  # noqa: E402
+
+
+def _csrf(html):
+    return re.search(r'name="_csrf" value="([^"]+)"', html).group(1)
+
+
+def test_reparto():
+    for n in range(3, 12):
+        ids = list(range(1, n + 1))
+        pares, err = S.repartir(ids, [(1, 2), (3, 4)] if n >= 5 else [])
+        assert not err
+        assert sorted(pares) == ids and sorted(pares.values()) == ids     # todos dan y todos reciben
+        assert all(a != b for a, b in pares.items())
+        assert all({a, b} not in ({1, 2}, {3, 4}) for a, b in pares.items()) or n < 5
+    # 3 personas con una exclusión: imposible (solo hay dos círculos y ambos la usan)
+    assert S.repartir([1, 2, 3], [(1, 2)])[0] is None
+    assert S.repartir([1, 2], [])[0] is None
+    assert telefono_wa("600 11 22 33") == "34600112233" and telefono_wa("123") == ""
+
+
+def test_flujo_completo():
+    tmp = tempfile.mkdtemp()
+    app = create_app({"DATA_DIR": tmp, "ADMIN_PASSWORD": "secreta", "SECRET_KEY": "x",
+                      "SESSION_COOKIE_SECURE": False, "TESTING": True, "BASE_URL": "https://amigo.test"})
+    from amigo import telegram as tg
+    avisos = []
+    tg.enviar_en_segundo_plano = lambda token, chats, texto: avisos.append(texto)
+
+    c = app.test_client()
+    r = c.get("/")
+    assert r.status_code == 200 and "Me apunto" in r.text
+    assert "Versión " + open(os.path.join(RAIZ, "VERSION")).read().strip() in r.text
+    tok = _csrf(r.text)
+
+    assert c.post("/apuntarse", data={"nombre": "X"}).status_code == 400          # sin CSRF
+    # nombre sin apellido / móvil malo
+    r = c.post("/apuntarse", data={"_csrf": tok, "nombre": "Ana", "telefono": "600111222"}, follow_redirects=True)
+    assert "apellidos" in r.text
+    r = c.post("/apuntarse", data={"_csrf": tok, "nombre": "Ana García", "telefono": "12"}, follow_redirects=True)
+    assert "móvil" in r.text
+
+    # Se apuntan 5 personas, cada una desde «su» móvil
+    gente = [("Ana García López", "600 111 222", "Café y novela negra"), ("Luis Pérez", "611222333", ""),
+             ("Marta Ruiz", "+34 622 333 444", "Plantas"), ("Pedro Sanz", "633444555", ""),
+             ("Eva Díaz", "644 555 666", "Nada de colonias")]
+    tokens = {}
+    for nombre, tel, deseos in gente:
+        m = app.test_client()
+        t = _csrf(m.get("/").text)
+        r = m.post("/apuntarse", data={"_csrf": t, "nombre": nombre, "telefono": tel, "deseos": deseos})
+        assert r.status_code == 302 and "/yo/" in r.headers["Location"]
+        tokens[nombre] = r.headers["Location"].split("/yo/")[1].split("?")[0]
+        assert "amigo_persona=" in r.headers.get("Set-Cookie", "")
+        r = m.get("/")
+        assert f"Hola, <b>{nombre}</b>" in r.text
+    assert len(avisos) == 5 and "Ya sois 5" in avisos[-1]
+    # móvil repetido (escrito distinto)
+    r = c.post("/apuntarse", data={"_csrf": tok, "nombre": "Otra Ana", "telefono": "0034600111222"}, follow_redirects=True)
+    assert "ya está apuntado" in r.text
+    # portada: nombres cortos
+    assert "Ana G." in c.get("/").text and "Ya estamos 5" in c.get("/").text
+
+    # pistas desde el enlace personal; baja de alguien
+    yo = app.test_client()
+    t = _csrf(yo.get(f"/yo/{tokens['Luis Pérez']}").text)
+    yo.post(f"/yo/{tokens['Luis Pérez']}/deseos", data={"_csrf": t, "deseos": "Chocolate negro\nCalcetines divertidos"})
+    assert "Chocolate negro" in yo.get(f"/yo/{tokens['Luis Pérez']}").text
+    m = app.test_client()
+    t = _csrf(m.get("/").text)
+    r = m.post("/apuntarse", data={"_csrf": t, "nombre": "Se Va", "telefono": "655000111"})
+    tk = r.headers["Location"].split("/yo/")[1].split("?")[0]
+    m.post(f"/yo/{tk}/baja", data={"_csrf": t})
+    assert m.get(f"/yo/{tk}").status_code == 404
+
+    # admin
+    assert c.post("/admin/login", data={"_csrf": tok, "clave": "mala"}).status_code == 200
+    assert c.post("/admin/login", data={"_csrf": tok, "clave": "secreta"}).status_code == 302
+    r = c.get("/admin")
+    tok = _csrf(r.text)
+    assert r.status_code == 200 and "Eva Díaz" in r.text and r.headers["Cache-Control"].startswith("no-store")
+    c.post("/admin/alta", data={"_csrf": tok, "nombre": "Juan Moreno", "telefono": "666 777 888"})
+    assert "Juan Moreno" in c.get("/admin").text
+
+    # ajustes: presupuesto, entrega, cuenta atrás y cierre automático ya vencido
+    r = c.post("/admin/ajustes", data={"_csrf": tok, "titulo": "Amigo Invidente OLA", "texto": "¡Vamos!",
+                                        "presupuesto": "20 €", "fecha_entrega": "viernes 19, comida",
+                                        "cierre_dt": "2020-12-01T12:00", "entrega_dt": "2099-12-19T14:00",
+                                        "cuenta_atras": "entrega", "cierre_auto": "1", "mostrar_apuntados": "1",
+                                        "pedir_deseos": "1"})
+    assert r.status_code == 302
+    r = c.get("/")
+    assert "Inscripciones cerradas" in r.text and "para la entrega de regalos" in r.text and "20 €" in r.text
+    r = c.post("/apuntarse", data={"_csrf": tok, "nombre": "Tarde Mucho", "telefono": "677000000"}, follow_redirects=True)
+    assert "cerradas" in r.text
+
+    # exclusión imposible de cumplir no rompe nada; una normal sí se respeta
+    ids = {p["nombre"]: p["id"] for p in _personas(app)}
+    c.post("/admin/sorteo", data={"_csrf": tok, "accion": "excluir", "a": ids["Ana García López"], "b": ids["Luis Pérez"]})
+    assert "✕" in c.get("/admin/sorteo").text
+
+    # sorteo
+    r = c.post("/admin/sorteo", data={"_csrf": tok, "accion": "sortear"}, follow_redirects=True)
+    assert "Sorteo hecho" in r.text and "WhatsApp enviados" in r.text
+    asign = _asignaciones(app)
+    n = len(ids)
+    assert len(asign) == n and sorted(asign.values()) == sorted(ids.values())
+    assert all(a != b for a, b in asign.items())
+    assert asign[ids["Ana García López"]] != ids["Luis Pérez"] and asign[ids["Luis Pérez"]] != ids["Ana García López"]
+    # el panel no enseña quién regala a quién
+    panel = c.get("/admin/sorteo").text
+    for da, recibe in asign.items():
+        assert "te ha tocado" not in panel.lower()
+
+    # reabrir con sorteo hecho: no
+    r = c.post("/admin/estado", data={"_csrf": tok, "valor": "abierta"}, follow_redirects=True)
+    assert "anula antes" in r.text
+
+    # envío por WhatsApp: abre wa.me con el enlace oculto y NO con el nombre del amigo
+    eva = ids["Eva Díaz"]
+    r = c.post(f"/admin/enviar/{eva}", data={"_csrf": tok})
+    assert r.status_code == 302 and r.headers["Location"].startswith("https://wa.me/34644555666?text=")
+    texto = unquote(r.headers["Location"])
+    assert "https://amigo.test/s/" in texto and "20 €" in texto
+    nombres = {v: k for k, v in ids.items()}
+    assert nombres[asign[eva]] not in texto
+    secreto = re.search(r"/s/([\w-]+)", texto).group(1)
+    assert "1/6" in c.get("/admin/sorteo").text            # 1 de 6 enviados
+
+    # el organizador con sesión no ve el secreto sin querer
+    r = c.get(f"/s/{secreto}")
+    assert "enséñamelo" in r.text and nombres[asign[eva]] not in r.text
+
+    # Eva lo abre desde su móvil
+    m = app.test_client()
+    r = m.get(f"/s/{secreto}")
+    assert r.status_code == 200 and nombres[asign[eva]] in r.text and "Toca para descubrirlo" in r.text
+    assert r.headers["Cache-Control"].startswith("no-store")
+    # pistas del amigo (si tiene)
+    pistas = {"Ana García López": "Café y novela negra", "Luis Pérez": "Chocolate negro", "Marta Ruiz": "Plantas",
+              "Eva Díaz": "Nada de colonias"}.get(nombres[asign[eva]])
+    if pistas:
+        assert pistas in r.text
+    assert "👀" in c.get("/admin/sorteo").text
+    # su página personal enlaza al secreto
+    assert f"/s/{secreto}" in m.get(f"/yo/{tokens['Eva Díaz']}").text
+    assert m.get("/s/inventado").status_code == 404
+
+    # copia de seguridad: exportar e importar
+    r = c.get("/admin/copia.zip")
+    assert r.status_code == 200 and r.data[:2] == b"PK"
+    zip_ = r.data
+    r = c.post("/admin/importar", data={"_csrf": tok, "confirmo": "1", "copia": (io.BytesIO(zip_), "copia.zip")},
+               content_type="multipart/form-data", follow_redirects=True)
+    assert "Copia importada: 6 participantes" in r.text
+    assert len(_asignaciones(app)) == 6
+
+    # CSV sin el resultado
+    r = c.get("/admin/participantes.csv")
+    assert "Eva Díaz" in r.text and "/s/" not in r.text
+
+    # anular: los enlaces antiguos dejan de valer
+    c.post("/admin/sorteo", data={"_csrf": tok, "accion": "anular", "confirmo": "1"})
+    assert m.get(f"/s/{secreto}").status_code == 404
+    assert not _asignaciones(app)
+    # volver a sortear da enlaces nuevos
+    c.post("/admin/sorteo", data={"_csrf": tok, "accion": "sortear"})
+    r = c.post(f"/admin/enviar/{eva}", data={"_csrf": tok})
+    assert re.search(r"/s/([\w-]+)", unquote(r.headers["Location"])).group(1) != secreto
+    print("OK")
+
+
+def _personas(app):
+    from amigo import db as D
+    with app.app_context():
+        return [dict(p) for p in D.personas()]
+
+
+def _asignaciones(app):
+    from amigo import db as D
+    with app.app_context():
+        return {r["da_id"]: r["recibe_id"] for r in D.get_db().execute("SELECT * FROM asignaciones")}
+
+
+if __name__ == "__main__":
+    test_reparto()
+    test_flujo_completo()
