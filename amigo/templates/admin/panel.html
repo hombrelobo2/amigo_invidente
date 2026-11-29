@@ -13,7 +13,7 @@
 <section>
   <div class="tarjeta estado-inscripcion">
     <div>
-      {% if aj.sorteado %}<b>🎲 Sorteo hecho</b> <span class="muted peq">el {{ aj.sorteo_hecho }}</span>
+      {% if aj.sorteado %}<b>🎲 Sorteo hecho</b> <span class="muted peq">el {{ aj.sorteo_hecho|fecha }}</span>
       {% elif aj.abierta %}<b>🟢 Inscripciones abiertas</b>{% if aj.cierre_txt and aj.cierre_auto == '1' %} <span class="muted peq">· se cierran solas el {{ aj.cierre_txt }}</span>{% endif %}
       {% else %}<b>🔒 Inscripciones cerradas</b>{% if aj.cerrada_auto %} <span class="muted peq">(automáticamente, {{ aj.cierre_txt }})</span>{% endif %}{% endif %}
     </div>

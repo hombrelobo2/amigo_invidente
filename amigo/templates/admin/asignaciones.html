@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titulo %}Asignaciones · Panel{% endblock %}
+{% block contenido %}
+<section style="max-width:720px; margin-inline:auto">
+  <div class="titulo-seccion"><h2>🔍 Asignaciones</h2><span class="muted peq">{{ filas|length }} personas · sorteo del {{ aj.sorteo_hecho|fecha }}</span></div>
+  <div class="aviso info">🤫 Confidencial. Al salir de esta página no se vuelve a mostrar{% if aj.ver_asignaciones == 'clave' %} sin la contraseña{% endif %}.</div>
+  <div class="tarjeta">
+    <ul class="lista-compras lista-asignaciones">
+      {% for f in filas %}
+      <li>
+        <div class="que">
+          <b>{{ f.da_nombre }}</b> <span class="flecha">→</span> <b>{{ f.re_nombre }}</b>
+          {% if (f.da_id, f.re_id) in conflictos %}<div class="repetido">⚠ Exclusión no respetada</div>{% endif %}
+        </div>
+        <span class="peq">{% if f.visto %}<span class="estado confirmado">👀 abierto</span>{% elif f.enviado %}<span class="estado pendiente">✓ enviado</span>{% else %}<span class="muted">sin enviar</span>{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  <p class="centro" style="margin-top:16px"><a class="btn" href="{{ url_for('admin_sorteo') }}">Ocultar y volver</a></p>
+</section>
+{% endblock %}

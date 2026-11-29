@@ -43,13 +43,22 @@
       <div style="font-size:2.6rem">🎲</div>
       <h3>Hacer el sorteo</h3>
       <p class="muted">A cada persona le toca otra, formando un único círculo siempre que se pueda (nadie se regala «en pareja»).
-        Nadie, tampoco los organizadores, ve el resultado: solo se envía a cada uno su enlace secreto.</p>
+        Si las exclusiones no se pueden cumplir todas, se incumplen las menos posibles y el informe lo dice.
+        {% if aj.ver_asignaciones == 'ocultas' %}Nadie, tampoco los organizadores, verá el resultado.
+        {% elif aj.ver_asignaciones == 'clave' %}Los organizadores solo pueden ver el resultado volviendo a escribir la contraseña.
+        {% else %}Los organizadores pueden ver el resultado desde esta pestaña.{% endif %}</p>
       <button class="btn grande oro" {{ 'disabled' if aj.abierta or personas|length < 3 }}>🎲 Sortear ahora</button>
       {% if personas|length < 3 %}<p class="ayuda">Hacen falta al menos 3 personas.</p>{% endif %}
     </form>
 
   {% else %}
-    <div class="tarjeta" id="envios">
+    {% if informe %}
+    <div class="tarjeta informe" id="informe">
+      <h3>📋 Informe del sorteo <span class="muted peq">· {{ aj.sorteo_hecho|fecha }}</span></h3>
+      <ul>{% for f in informe %}<li>{{ f }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    <div class="tarjeta" id="envios" style="margin-top:16px">
       <div class="progreso-envios">
         <div class="cifra"><b>{{ enviados }}/{{ personas|length }}</b><span>WhatsApp enviados</span></div>
         <div class="cifra"><b>{{ vistos }}/{{ personas|length }}</b><span>ya lo han abierto 👀</span></div>
@@ -79,6 +88,25 @@
         {% endfor %}
       </ul>
     </div>
+
+    {% if aj.ver_asignaciones != 'ocultas' %}
+    <div class="tarjeta" style="margin-top:16px; scroll-margin-top:120px" id="ver-asignaciones">
+      <h3>🔍 Ver asignaciones</h3>
+      <p class="muted peq">Quién regala a quién, por si alguien reclama un error. Si tú también participas, ¡te enterarás de todo!
+        {% if aj.asignaciones_vistas %}<br>Última consulta: <b>{{ aj.asignaciones_vistas|fecha }}</b>.{% endif %}
+        {% if aj.telegram_token and aj.telegram_chats %}<br>Cada consulta se avisa por Telegram.{% endif %}</p>
+      <form method="post" action="{{ url_for('admin_asignaciones') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        {% if aj.ver_asignaciones == 'clave' %}
+        <div class="campo"><label for="clave-asig">Vuelve a escribir la contraseña de admin</label>
+          <input type="password" id="clave-asig" name="clave" autocomplete="current-password" required></div>
+        <label style="font-weight:400; display:flex; gap:8px; align-items:flex-start; margin:0 0 12px">
+          <input type="checkbox" name="confirmo" value="1" required style="margin-top:4px"><span>Entiendo que voy a ver quién regala a quién.</span></label>
+        {% endif %}
+        <button class="btn sec bloque-movil">🔍 Ver asignaciones</button>
+      </form>
+    </div>
+    {% endif %}
 
     <details class="tarjeta plegable" style="margin-top:16px">
       <summary>⚠️ Anular el sorteo</summary>

@@ -12,7 +12,7 @@ Se manda el enlace al grupo de WhatsApp y cada persona:
 Los organizadores, desde `/admin`:
 
 - **Participantes:** lista con nombre y móvil editables, avisos de nombres o móviles repetidos, alta a mano, cerrar/reabrir inscripciones, CSV.
-- **Sorteo:** **exclusiones** (parejas que no pueden tocarse), sorteo con un único círculo siempre que se pueda, y un botón **💬 Enviar** por persona que abre WhatsApp con el mensaje y el enlace secreto ya escritos. Se ve quién lo tiene **enviado** y quién lo ha **abierto 👀**. Nadie (tampoco los organizadores) ve quién regala a quién.
+- **Sorteo:** **exclusiones** (parejas que no pueden tocarse), sorteo con un único círculo siempre que se pueda, y un botón **💬 Enviar** por persona que abre WhatsApp con el mensaje y el enlace secreto ya escritos. Se ve quién lo tiene **enviado** y quién lo ha **abierto 👀**. Tras sortear sale un **informe** (asignados, círculos, conflictos evitados o no). Quién regala a quién puede ser **invisible**, visible **volviendo a escribir la contraseña** (por defecto) o visible directamente, según Ajustes.
 - **Ajustes:** título, texto, presupuesto, día de entrega, **cierre automático**, **cuenta atrás** (al cierre o a la entrega), mostrar u ocultar quién se ha apuntado, **Telegram** (aviso de cada inscripción y copia nocturna) y **copia de seguridad** (.zip).
 
 <p align="center">

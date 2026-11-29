@@ -4,7 +4,7 @@ Amigo invisible de la empresa desde el móvil: la gente se apunta con nombre, ap
 
 - **Repo:** https://github.com/hombrelobo2/amigo_invidente (rama `main`, GPL-3.0, «Code por Hombrelobo»)
 - **Origen:** fork de CestaOLA 1.3.1 (`659e1e6`): misma estética, CSRF, cookie de persona, cuenta atrás, cierre automático, Telegram y copias.
-- **Versión actual:** 1.0.1
+- **Versión actual:** 1.1.0
 
 ---
 
@@ -27,7 +27,7 @@ Amigo invisible de la empresa desde el móvil: la gente se apunta con nombre, ap
 ```
 amigo/__init__.py   create_app(): rutas públicas y de admin, CSRF, WhatsApp, Telegram, versión
 amigo/db.py         esquema, migraciones, ajustes(), fechas en español
-amigo/sorteo.py     reparto: un solo círculo si se puede; si no, cualquier reparto válido (vuelta atrás)
+amigo/sorteo.py     reparto: un solo círculo; si no, cualquier reparto válido; si no, el que incumple menos exclusiones. Informe
 amigo/telegram.py   avisos de inscripción, detectar chats, envío de la copia
 amigo/copias.py     exportar/importar .zip (solo la BD), huella de cambios
 amigo/nocturna.py   copia nocturna por Telegram (python -m amigo.nocturna [--forzar])
@@ -38,7 +38,7 @@ tests/test_app.py   prueba de extremo a extremo
 ```
 
 ### Modelo de datos
-- `ajustes`: título, texto, `presupuesto` (texto), `fecha_entrega` (texto), `cuenta_atras` (no|cierre|entrega), `cierre_dt`, `entrega_dt`, `cierre_auto`, `estado` (abierta|cerrada), `mostrar_apuntados`, `pedir_deseos`, `sorteo_hecho` (fecha o ''), `telegram_*`.
+- `ajustes`: título, texto, `presupuesto` (texto), `fecha_entrega` (texto), `cuenta_atras` (no|cierre|entrega), `cierre_dt`, `entrega_dt`, `cierre_auto`, `estado` (abierta|cerrada), `mostrar_apuntados`, `pedir_deseos`, `sorteo_hecho` (fecha o ''), `sorteo_informe` (JSON), `ver_asignaciones` (ocultas|clave|visibles), `asignaciones_vistas` (última consulta), `telegram_*`.
 - `personas(id, nombre, token, telefono, deseos, secreto, enviado, visto, creado)`: `token` = enlace personal `/yo/<token>`; `secreto` = enlace oculto `/s/<secreto>`, nuevo en cada sorteo.
 - `exclusiones(a_id, b_id)` con `a_id < b_id`: no se tocan en ningún sentido.
 - `asignaciones(da_id, recibe_id)`.
@@ -53,7 +53,9 @@ tests/test_app.py   prueba de extremo a extremo
 
 - **Móvil compartido** (1.0.1): se permite. El panel lo marca («📱 Comparte móvil con…») y a ese número le llega un WhatsApp por persona, con su nombre y «este mensaje es solo para…»; cada uno con su enlace secreto.
 
-- **Nadie ve el resultado en el panel.** El mensaje de WhatsApp no lleva el nombre del amigo. Si un admin con sesión abre un `/s/…`, se le pide confirmar («Soy X, enséñamelo») y no cuenta como visto. La copia `.zip` y la BD sí contienen el resultado (se avisa en Ajustes).
+- **Resultado en el panel** (1.1.0), según Ajustes: *invisible* (nadie), *con contraseña* (por defecto: hay que reescribirla y marcar una casilla en cada consulta, no queda en la sesión) o *visible directamente*. Cada consulta queda registrada («Última consulta») y se avisa por Telegram. Las exclusiones incumplidas se marcan ⚠.
+- **Informe del sorteo** (1.1.0): nº de asignados, círculos (y parejas que se regalan entre sí), exclusiones respetadas o cuántas no se han podido evitar. Si no hay reparto perfecto ya no da error: incumple las menos posibles (búsqueda limitada a ~3 s).
+- El mensaje de WhatsApp no lleva el nombre del amigo. Si un admin con sesión abre un `/s/…`, se le pide confirmar («Soy X, enséñamelo») y no cuenta como visto. La copia `.zip` y la BD sí contienen el resultado (se avisa en Ajustes).
 - Con el sorteo hecho no se puede reabrir, dar de alta ni borrar: hay que **anular** (los enlaces secretos antiguos dejan de valer y hay que reenviar).
 - Reabrir a mano con el cierre automático vencido desactiva el cierre automático.
 - Páginas `/yo`, `/s` y admin con `Cache-Control: no-store` y `Referrer-Policy: no-referrer`.
@@ -68,6 +70,7 @@ Todo en español; móvil primero; versión en `VERSION` y en cada commit («1.0.
 |---|---|
 | 1.0.0 | Fork de CestaOLA: inscripción, cierre/cuenta atrás, sorteo con exclusiones, WhatsApp con enlace secreto |
 | 1.0.1 | Varias personas pueden tener el mismo móvil |
+| 1.1.0 | Informe del sorteo; ver asignaciones (invisible / con contraseña / visible); exclusiones imposibles: se incumplen las mínimas |
 
 ## Pendiente / ideas
 

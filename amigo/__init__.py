@@ -4,6 +4,7 @@
 import csv
 import hmac
 import io
+import json
 import os
 import re
 import secrets
@@ -97,6 +98,8 @@ def create_app(test_config=None):
     D.init_db(app)
     app.teardown_appcontext(D.close_db)
     app.config["VERSION"], app.config["COMMIT"] = version()
+    app.jinja_env.filters["fecha"] = lambda t: (f"{t[8:10]}/{t[5:7]}/{t[:4]} {t[11:16]}".strip()
+                                                if t and len(t) >= 10 and t[4] == "-" else (t or ""))
     app.jinja_env.globals.update(version=app.config["VERSION"], commit=app.config["COMMIT"],
                                  repo=REPO, nombre_corto=D.nombre_corto)
 
@@ -435,8 +438,8 @@ def create_app(test_config=None):
                     flash("El sorteo ya está hecho.", "error")
                 else:
                     personas = D.personas()
-                    pares, error = S.repartir([p["id"] for p in personas],
-                                              [(e["a_id"], e["b_id"]) for e in D.exclusiones()])
+                    pares, informe, error = S.repartir([p["id"] for p in personas],
+                                                       [(e["a_id"], e["b_id"]) for e in D.exclusiones()])
                     if error:
                         flash(error, "error")
                     else:
@@ -446,8 +449,10 @@ def create_app(test_config=None):
                             db.execute("UPDATE personas SET secreto=?, enviado=NULL, visto=NULL WHERE id=?",
                                        (secrets.token_urlsafe(18), p["id"]))
                         D.guardar_ajuste("sorteo_hecho", datetime.now().strftime("%Y-%m-%d %H:%M"))
-                        flash(f"🎲 ¡Sorteo hecho! {len(pares)} amigos invidentes repartidos. "
-                              "Ahora manda a cada uno su WhatsApp.", "ok")
+                        D.guardar_ajuste("sorteo_informe", json.dumps(informe))
+                        D.guardar_ajuste("asignaciones_vistas", "")
+                        flash("🎲 ¡Sorteo hecho! Mira el informe y manda a cada uno su WhatsApp.",
+                              "error" if informe["incumplidas"] else "ok")
             elif accion == "anular":
                 if request.form.get("confirmo") != "1":
                     flash("Marca la casilla para confirmar que quieres anular el sorteo.", "error")
@@ -455,16 +460,56 @@ def create_app(test_config=None):
                     db.execute("DELETE FROM asignaciones")
                     db.execute("UPDATE personas SET secreto=NULL, enviado=NULL, visto=NULL")
                     D.guardar_ajuste("sorteo_hecho", "")
+                    D.guardar_ajuste("sorteo_informe", "")
+                    D.guardar_ajuste("asignaciones_vistas", "")
                     flash("Sorteo anulado. Los enlaces secretos que se hubieran mandado ya no valen.", "ok")
             elif accion == "desmarcar":
                 db.execute("UPDATE personas SET enviado=NULL WHERE id=?", (request.form.get("pid", type=int),))
             db.commit()
             return redirect(url_for("admin_sorteo") + ("#envios" if accion in ("desmarcar",) else ""))
         personas = D.personas()
+        try:
+            informe = json.loads(aj()["sorteo_informe"] or "null")
+        except ValueError:
+            informe = None
         return render_template("admin/sorteo.html", personas=personas, exclusiones=D.exclusiones(),
+                               informe=S.texto_informe(informe),
                                telefono_wa=telefono_wa, compartido=compartidos(personas),
                                enviados=sum(1 for p in personas if p["enviado"]),
                                vistos=sum(1 for p in personas if p["visto"]))
+
+    @app.post("/admin/asignaciones")
+    @solo_admin
+    def admin_asignaciones():
+        """Quién regala a quién (por si alguien reclama un error). Según Ajustes: nunca, volviendo a
+        escribir la contraseña en cada consulta (no se guarda en la sesión) o directamente.
+        Siempre queda constancia: fecha en el panel y aviso por Telegram."""
+        modo = aj()["ver_asignaciones"]
+        if not aj()["sorteado"] or modo == "ocultas":
+            return redirect(url_for("admin_sorteo"))
+        if modo == "clave":
+            clave = app.config["ADMIN_PASSWORD"]
+            if not (clave and hmac.compare_digest(request.form.get("clave", "").encode(), clave.encode())):
+                flash("Contraseña incorrecta: no se muestran las asignaciones.", "error")
+                return redirect(url_for("admin_sorteo") + "#ver-asignaciones")
+            if request.form.get("confirmo") != "1":
+                flash("Marca la casilla para confirmar que quieres ver quién regala a quién.", "error")
+                return redirect(url_for("admin_sorteo") + "#ver-asignaciones")
+        ahora = datetime.now().strftime("%Y-%m-%d %H:%M")
+        D.guardar_ajuste("asignaciones_vistas", ahora)
+        D.get_db().commit()
+        a = aj()
+        telegram.enviar_en_segundo_plano(a["telegram_token"], a["telegram_chats"],
+                                         f"🔍 <b>{telegram.html.escape(a['titulo'])}</b>\n"
+                                         f"Un organizador ha consultado las asignaciones ({ahora}).")
+        db = D.get_db()
+        filas = db.execute(
+            "SELECT da.id AS da_id, da.nombre AS da_nombre, da.enviado, da.visto, re.id AS re_id, re.nombre AS re_nombre "
+            "FROM asignaciones a JOIN personas da ON da.id = a.da_id JOIN personas re ON re.id = a.recibe_id "
+            "ORDER BY da.nombre COLLATE NOCASE").fetchall()
+        prohibidos = {frozenset((e["a_id"], e["b_id"])) for e in D.exclusiones()}
+        conflictos = {(f["da_id"], f["re_id"]) for f in filas if frozenset((f["da_id"], f["re_id"])) in prohibidos}
+        return render_template("admin/asignaciones.html", filas=filas, conflictos=conflictos)
 
     @app.post("/admin/enviar/<int:pid>")
     @solo_admin
@@ -505,6 +550,8 @@ def create_app(test_config=None):
             D.guardar_ajuste("cuenta_atras", cuenta)
             for k in ("cierre_auto", "mostrar_apuntados", "pedir_deseos"):
                 D.guardar_ajuste(k, "1" if request.form.get(k) else "0")
+            modo = request.form.get("ver_asignaciones", "clave")
+            D.guardar_ajuste("ver_asignaciones", modo if modo in ("ocultas", "clave", "visibles") else "clave")
             D.get_db().commit()
             flash("Ajustes guardados.", "ok")
             return redirect(url_for("admin_ajustes"))

@@ -22,14 +22,21 @@ def _csrf(html):
 def test_reparto():
     for n in range(3, 12):
         ids = list(range(1, n + 1))
-        pares, err = S.repartir(ids, [(1, 2), (3, 4)] if n >= 5 else [])
-        assert not err
+        pares, inf, err = S.repartir(ids, [(1, 2), (3, 4)] if n >= 5 else [])
+        assert not err and inf["personas"] == n and inf["incumplidas"] == 0 and inf["circulos"] == 1
         assert sorted(pares) == ids and sorted(pares.values()) == ids     # todos dan y todos reciben
         assert all(a != b for a, b in pares.items())
         assert all({a, b} not in ({1, 2}, {3, 4}) for a, b in pares.items()) or n < 5
-    # 3 personas con una exclusión: imposible (solo hay dos círculos y ambos la usan)
-    assert S.repartir([1, 2, 3], [(1, 2)])[0] is None
-    assert S.repartir([1, 2], [])[0] is None
+    # 3 personas con una exclusión: imposible cumplirla; se reparte igual y el informe lo dice
+    pares, inf, err = S.repartir([1, 2, 3], [(1, 2)])
+    assert not err and sorted(pares.values()) == [1, 2, 3] and all(a != b for a, b in pares.items())
+    assert inf["incumplidas"] == 1 and any("no se han podido evitar" in f for f in S.texto_informe(inf))
+    # muchas exclusiones imposibles: se incumplen las menos posibles (aquí, 1 de 3: 2 no puede evitar a 1 y 3)
+    pares, inf, _ = S.repartir([1, 2, 3, 4], [(1, 2), (2, 3), (2, 4)])
+    assert inf["incumplidas"] == 1
+    assert S.repartir([1, 2], [])[2]
+    assert "Se han evitado todos los conflictos" in " ".join(S.texto_informe(
+        S.repartir(list(range(1, 9)), [(1, 2)])[1]))
     assert telefono_wa("600 11 22 33") == "34600112233" and telefono_wa("123") == ""
 
 
@@ -123,6 +130,30 @@ def test_flujo_completo():
     # sorteo
     r = c.post("/admin/sorteo", data={"_csrf": tok, "accion": "sortear"}, follow_redirects=True)
     assert "Sorteo hecho" in r.text and "WhatsApp enviados" in r.text
+    assert "7 amigos invidentes asignados" in r.text and "Se han evitado todos los conflictos" in r.text
+
+    # ver asignaciones: por defecto, con contraseña y casilla; queda constancia y aviso por Telegram
+    nombres = {v: k for k, v in ids.items()}
+    assert "Vuelve a escribir la contraseña" in r.text
+    r = c.post("/admin/asignaciones", data={"_csrf": tok, "clave": "mala", "confirmo": "1"}, follow_redirects=True)
+    assert "Contraseña incorrecta" in r.text and "→" not in r.text
+    r = c.post("/admin/asignaciones", data={"_csrf": tok, "clave": "secreta"}, follow_redirects=True)
+    assert "Marca la casilla" in r.text
+    n_avisos = len(avisos)
+    r = c.post("/admin/asignaciones", data={"_csrf": tok, "clave": "secreta", "confirmo": "1"})
+    assert r.status_code == 200 and r.text.count("→") == 7 and "Exclusión no respetada" not in r.text
+    assert len(avisos) == n_avisos + 1 and "consultado las asignaciones" in avisos[-1]
+    assert "Última consulta" in c.get("/admin/sorteo").text
+    # «visibles»: sin contraseña;  «ocultas»: ni el formulario ni la ruta
+    ajustes = {"_csrf": tok, "titulo": "Amigo Invidente OLA", "presupuesto": "20 €", "cierre_dt": "2020-12-01T12:00",
+               "cierre_auto": "1", "mostrar_apuntados": "1", "pedir_deseos": "1"}
+    c.post("/admin/ajustes", data=dict(ajustes, ver_asignaciones="visibles"))
+    assert "Vuelve a escribir" not in c.get("/admin/sorteo").text
+    assert c.post("/admin/asignaciones", data={"_csrf": tok}).text.count("→") == 7
+    c.post("/admin/ajustes", data=dict(ajustes, ver_asignaciones="ocultas"))
+    assert "Ver asignaciones" not in c.get("/admin/sorteo").text.replace("«Ver asignaciones»", "")
+    assert c.post("/admin/asignaciones", data={"_csrf": tok, "clave": "secreta", "confirmo": "1"}).status_code == 302
+    c.post("/admin/ajustes", data=dict(ajustes, ver_asignaciones="clave"))
     asign = _asignaciones(app)
     n = len(ids)
     assert len(asign) == n and sorted(asign.values()) == sorted(ids.values())
@@ -143,7 +174,6 @@ def test_flujo_completo():
     assert r.status_code == 302 and r.headers["Location"].startswith("https://wa.me/34644555666?text=")
     texto = unquote(r.headers["Location"])
     assert "https://amigo.test/s/" in texto and "20 €" in texto
-    nombres = {v: k for k, v in ids.items()}
     assert nombres[asign[eva]] not in texto
     secreto = re.search(r"/s/([\w-]+)", texto).group(1)
     assert "1/7" in c.get("/admin/sorteo").text            # 1 de 7 enviados

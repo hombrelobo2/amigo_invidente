@@ -56,6 +56,14 @@
       <input type="checkbox" name="pedir_deseos" value="1" {{ 'checked' if aj.pedir_deseos }} style="margin-top:4px">
       <span>Ofrecer escribir pistas de regalo al apuntarse (siempre se pueden escribir desde el enlace personal).</span></label>
 
+    <h3 style="margin-top:4px">🔍 Resultado del sorteo en el panel</h3>
+    <p class="ayuda" style="margin:-4px 0 8px">Si los organizadores pueden ver quién regala a quién (por si alguien reclama un error).</p>
+    <div class="opciones-cuenta" style="margin-bottom:18px">
+      {% for v, t in [('ocultas', 'Invisible: nadie puede verlo'), ('clave', 'Visible volviendo a escribir la contraseña (recomendado)'), ('visibles', 'Visible directamente')] %}
+      <label><input type="radio" name="ver_asignaciones" value="{{ v }}" {{ 'checked' if aj.ver_asignaciones == v }}> {{ t }}</label>
+      {% endfor %}
+    </div>
+
     <button class="btn bloque-movil">💾 Guardar ajustes</button>
   </form>
 

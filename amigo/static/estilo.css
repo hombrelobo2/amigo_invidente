@@ -371,3 +371,6 @@ details.plegable summary { cursor: pointer; font-weight: 600; color: var(--vino)
 .lista-envios li.recien-enviado { background: var(--abeto-claro); margin-inline: -12px; padding-inline: 12px; border-radius: 10px; }
 .btn[disabled] { opacity: .45; cursor: not-allowed; box-shadow: none; }
 .compartido { color: var(--abeto); font-size: .78rem; font-weight: 600; }
+.informe ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.informe li { padding: 8px 12px; background: #fff; border: 1px solid var(--linea); border-radius: 10px; }
+.lista-asignaciones .flecha { color: var(--oro); font-weight: 700; margin: 0 4px; }

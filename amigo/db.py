@@ -57,6 +57,9 @@ DEFAULTS = {
     "mostrar_apuntados": "1",      # 1 = la portada enseña los nombres de quien ya se ha apuntado
     "pedir_deseos": "1",           # 1 = el formulario ofrece escribir pistas para el regalo
     "sorteo_hecho": "",            # fecha y hora del sorteo ('' = sin sortear)
+    "sorteo_informe": "",          # JSON con el informe del sorteo (cuántos, círculos, exclusiones...)
+    "ver_asignaciones": "clave",   # ocultas | clave (con contraseña) | visibles: si el panel enseña quién regala a quién
+    "asignaciones_vistas": "",     # última vez que un organizador consultó quién regala a quién
     "telegram_token": "",
     "telegram_chats": "",
     "telegram_copia": "0",
@@ -128,6 +131,8 @@ def ajustes():
     a["cierre_txt"] = fecha_bonita(cierre) if cierre else ""
     a["mostrar_apuntados"] = a["mostrar_apuntados"] == "1"
     a["pedir_deseos"] = a["pedir_deseos"] == "1"
+    if a["ver_asignaciones"] not in ("ocultas", "clave", "visibles"):
+        a["ver_asignaciones"] = "clave"
     a["cuenta"] = None
     objetivo = {"cierre": cierre, "entrega": entrega}.get(a["cuenta_atras"])
     if objetivo:
