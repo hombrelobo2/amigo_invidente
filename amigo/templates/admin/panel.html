@@ -67,7 +67,7 @@
             <button class="btn sec peq" title="Guardar">💾</button>
           </form>
           {% if p.nombre.casefold() in repetidos %}<div class="repetido">⚠ Nombre repetido: ¿es la misma persona?</div>{% endif %}
-          {% if telefono_wa(p.telefono) in repetidos %}<div class="repetido">⚠ Móvil repetido</div>{% endif %}
+          {% if compartido[p.id] %}<div class="compartido">📱 Comparte móvil con {{ compartido[p.id]|join(', ') }}</div>{% endif %}
           {% if not telefono_wa(p.telefono) %}<div class="repetido">⚠ Sin móvil válido: no le llegará el WhatsApp</div>{% endif %}
         </td>
         <td>{% if p.deseos %}<details class="plegable"><summary class="peq">🎈 Ver pistas</summary><p class="pistas peq">{{ p.deseos }}</p></details>{% else %}<span class="muted peq">sin pistas</span>{% endif %}</td>

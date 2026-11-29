@@ -55,13 +55,13 @@
         <div class="cifra"><b>{{ vistos }}/{{ personas|length }}</b><span>ya lo han abierto 👀</span></div>
       </div>
       <p class="muted peq">Pulsa 💬 en cada persona: se abre WhatsApp con su mensaje y su enlace secreto ya escritos; solo tienes que darle a enviar.
-        El mensaje <b>no</b> dice a quién le regala, así que puedes mandarlo sin enterarte.</p>
+        El mensaje <b>no</b> dice a quién le regala, así que puedes mandarlo sin enterarte. Si varias personas comparten móvil, a ese número le llega un mensaje por persona, cada uno con su nombre.</p>
       <ul class="lista-compras lista-envios">
         {% for p in personas %}
         <li id="p-{{ p.id }}">
           <div class="que">
             <b>{{ p.nombre }}</b>
-            <div class="peq muted">{{ p.telefono or 'sin móvil' }}
+            <div class="peq muted">{{ p.telefono or 'sin móvil' }}{% if compartido[p.id] %} · 📱 compartido con {{ compartido[p.id]|join(', ') }}{% endif %}
               {% if p.visto %} · <span class="estado confirmado">👀 abierto {{ p.visto[5:16] }}</span>
               {% elif p.enviado %} · <span class="estado pendiente">✓ enviado {{ p.enviado[5:16] }}</span>{% endif %}</div>
           </div>

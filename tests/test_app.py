@@ -69,11 +69,17 @@ def test_flujo_completo():
         r = m.get("/")
         assert f"Hola, <b>{nombre}</b>" in r.text
     assert len(avisos) == 5 and "Ya sois 5" in avisos[-1]
-    # móvil repetido (escrito distinto)
-    r = c.post("/apuntarse", data={"_csrf": tok, "nombre": "Otra Ana", "telefono": "0034600111222"}, follow_redirects=True)
+    # misma persona dos veces (mismo nombre y móvil escrito distinto): no
+    r = c.post("/apuntarse", data={"_csrf": tok, "nombre": "ana garcía lópez", "telefono": "0034600111222"}, follow_redirects=True)
     assert "ya está apuntado" in r.text
+    # otra persona con el mismo móvil: sí (comparten móvil)
+    m = app.test_client()
+    t = _csrf(m.get("/").text)
+    r = m.post("/apuntarse", data={"_csrf": t, "nombre": "Lucía García López", "telefono": "+34 600 111 222"})
+    assert r.status_code == 302 and "/yo/" in r.headers["Location"]
+    tokens["Lucía García López"] = r.headers["Location"].split("/yo/")[1].split("?")[0]
     # portada: nombres cortos
-    assert "Ana G." in c.get("/").text and "Ya estamos 5" in c.get("/").text
+    assert "Ana G." in c.get("/").text and "Ya estamos 6" in c.get("/").text
 
     # pistas desde el enlace personal; baja de alguien
     yo = app.test_client()
@@ -93,6 +99,7 @@ def test_flujo_completo():
     r = c.get("/admin")
     tok = _csrf(r.text)
     assert r.status_code == 200 and "Eva Díaz" in r.text and r.headers["Cache-Control"].startswith("no-store")
+    assert "Comparte móvil con Lucía García López" in r.text
     c.post("/admin/alta", data={"_csrf": tok, "nombre": "Juan Moreno", "telefono": "666 777 888"})
     assert "Juan Moreno" in c.get("/admin").text
 
@@ -139,7 +146,7 @@ def test_flujo_completo():
     nombres = {v: k for k, v in ids.items()}
     assert nombres[asign[eva]] not in texto
     secreto = re.search(r"/s/([\w-]+)", texto).group(1)
-    assert "1/6" in c.get("/admin/sorteo").text            # 1 de 6 enviados
+    assert "1/7" in c.get("/admin/sorteo").text            # 1 de 7 enviados
 
     # el organizador con sesión no ve el secreto sin querer
     r = c.get(f"/s/{secreto}")
@@ -166,8 +173,8 @@ def test_flujo_completo():
     zip_ = r.data
     r = c.post("/admin/importar", data={"_csrf": tok, "confirmo": "1", "copia": (io.BytesIO(zip_), "copia.zip")},
                content_type="multipart/form-data", follow_redirects=True)
-    assert "Copia importada: 6 participantes" in r.text
-    assert len(_asignaciones(app)) == 6
+    assert "Copia importada: 7 participantes" in r.text
+    assert len(_asignaciones(app)) == 7
 
     # CSV sin el resultado
     r = c.get("/admin/participantes.csv")
@@ -181,6 +188,15 @@ def test_flujo_completo():
     c.post("/admin/sorteo", data={"_csrf": tok, "accion": "sortear"})
     r = c.post(f"/admin/enviar/{eva}", data={"_csrf": tok})
     assert re.search(r"/s/([\w-]+)", unquote(r.headers["Location"])).group(1) != secreto
+    # móvil compartido: dos mensajes al mismo número, cada uno con su nombre y su enlace
+    ana, lucia = ids["Ana García López"], ids["Lucía García López"]
+    ta = unquote(c.post(f"/admin/enviar/{ana}", data={"_csrf": tok}).headers["Location"])
+    tl = unquote(c.post(f"/admin/enviar/{lucia}", data={"_csrf": tok}).headers["Location"])
+    assert ta.startswith("https://wa.me/34600111222?") and tl.startswith("https://wa.me/34600111222?")
+    assert "solo para *Ana García López*" in ta and "solo para *Lucía García López*" in tl
+    assert re.search(r"/s/([\w-]+)", ta).group(1) != re.search(r"/s/([\w-]+)", tl).group(1)
+    assert "compartido con" in c.get("/admin/sorteo").text
+    assert "solo para" not in unquote(c.post(f"/admin/enviar/{eva}", data={"_csrf": tok}).headers["Location"])
     print("OK")
 
 

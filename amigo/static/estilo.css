@@ -370,3 +370,4 @@ details.plegable summary { cursor: pointer; font-weight: 600; color: var(--vino)
 .lista-envios li form { flex: none; }
 .lista-envios li.recien-enviado { background: var(--abeto-claro); margin-inline: -12px; padding-inline: 12px; border-radius: 10px; }
 .btn[disabled] { opacity: .45; cursor: not-allowed; box-shadow: none; }
+.compartido { color: var(--abeto); font-size: .78rem; font-weight: 600; }

@@ -4,7 +4,7 @@ Amigo invisible de la empresa desde el móvil: la gente se apunta con nombre, ap
 
 - **Repo:** https://github.com/hombrelobo2/amigo_invidente (rama `main`, GPL-3.0, «Code por Hombrelobo»)
 - **Origen:** fork de CestaOLA 1.3.1 (`659e1e6`): misma estética, CSRF, cookie de persona, cuenta atrás, cierre automático, Telegram y copias.
-- **Versión actual:** 1.0.0
+- **Versión actual:** 1.0.1
 
 ---
 
@@ -45,11 +45,13 @@ tests/test_app.py   prueba de extremo a extremo
 
 ## Funcionalidades (1.0.0)
 
-**Público:** cabecera con estado, presupuesto, entrega y cuenta atrás; «Cómo funciona» en 3 pasos; quién se ha apuntado (nombre + inicial) o solo el número; formulario (nombre y apellidos obligatorios, móvil obligatorio y único, pistas opcionales). `/yo/<token>`: pistas editables siempre, guardar enlace, borrarse mientras esté abierto, botón al secreto tras el sorteo. `/s/<secreto>`: sobre que se toca para descubrir el nombre, pistas del amigo (se actualizan si las cambia), presupuesto y entrega. Marca `visto` la primera vez.
+**Público:** cabecera con estado, presupuesto, entrega y cuenta atrás; «Cómo funciona» en 3 pasos; quién se ha apuntado (nombre + inicial) o solo el número; formulario (nombre y apellidos obligatorios, móvil obligatorio, pistas opcionales). Varias personas pueden compartir móvil; solo se rechaza la misma persona dos veces (mismo nombre y móvil). `/yo/<token>`: pistas editables siempre, guardar enlace, borrarse mientras esté abierto, botón al secreto tras el sorteo. `/s/<secreto>`: sobre que se toca para descubrir el nombre, pistas del amigo (se actualizan si las cambia), presupuesto y entrega. Marca `visto` la primera vez.
 
 **Panel:** Participantes (cifras, cerrar/reabrir, alta manual, editar nombre/móvil, ver pistas, 💬 mandar el enlace personal, CSV sin resultado) · Sorteo (exclusiones, sortear con inscripciones cerradas y ≥3 personas, 💬 Enviar por persona → marca enviado y abre wa.me, progreso enviados/abiertos, anular con confirmación) · Ajustes (textos, plazo, cuenta atrás, portada, Telegram, copia).
 
 ## Decisiones
+
+- **Móvil compartido** (1.0.1): se permite. El panel lo marca («📱 Comparte móvil con…») y a ese número le llega un WhatsApp por persona, con su nombre y «este mensaje es solo para…»; cada uno con su enlace secreto.
 
 - **Nadie ve el resultado en el panel.** El mensaje de WhatsApp no lleva el nombre del amigo. Si un admin con sesión abre un `/s/…`, se le pide confirmar («Soy X, enséñamelo») y no cuenta como visto. La copia `.zip` y la BD sí contienen el resultado (se avisa en Ajustes).
 - Con el sorteo hecho no se puede reabrir, dar de alta ni borrar: hay que **anular** (los enlaces secretos antiguos dejan de valer y hay que reenviar).
@@ -59,6 +61,13 @@ tests/test_app.py   prueba de extremo a extremo
 ## Convenciones (las de CestaOLA)
 
 Todo en español; móvil primero; versión en `VERSION` y en cada commit («1.0.1: …»); migraciones con `ALTER TABLE` si falta columna; CSRF en todos los POST; **no cambiar las 5 primeras líneas de `deploy/actualizar.sh`**; antes de subir `python3 tests/test_app.py` y capturas a 390 px si cambia algo visual; commits como `hombrelobo2 <hombrelobo2@users.noreply.github.com>` con co-autoría de Claude.
+
+## Historial
+
+| Versión | Cambio |
+|---|---|
+| 1.0.0 | Fork de CestaOLA: inscripción, cierre/cuenta atrás, sorteo con exclusiones, WhatsApp con enlace secreto |
+| 1.0.1 | Varias personas pueden tener el mismo móvil |
 
 ## Pendiente / ideas
 

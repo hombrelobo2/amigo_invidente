@@ -158,8 +158,10 @@ def create_app(test_config=None):
         if not num or not p["secreto"]:
             return ""
         a = aj()
-        lineas = [f"Hola {pila(p['nombre'])} 👋",
-                  f"🎁 Ya está hecho el sorteo de *{a['titulo']}*.",
+        lineas = [f"Hola {pila(p['nombre'])} 👋"]
+        if con_mismo_movil(p["telefono"], salvo_id=p["id"]):
+            lineas.append(f"(Este mensaje es solo para *{p['nombre']}*: si no eres tú, no abras el enlace 😉)")
+        lineas += [f"🎁 Ya está hecho el sorteo de *{a['titulo']}*.",
                   f"🙈 Abre tú solo/a este enlace secreto para ver a quién le regalas:",
                   url_externa("secreto", secreto=p["secreto"])]
         if a["presupuesto"]:
@@ -191,12 +193,24 @@ def create_app(test_config=None):
         resp.set_cookie(COOKIE, token, max_age=3600 * 24 * 400, httponly=True, samesite="Lax",
                         secure=app.config["SESSION_COOKIE_SECURE"])
 
-    def movil_repetido(telefono, salvo_id=None):
+    def con_mismo_movil(telefono, salvo_id=None):
+        """Otras personas con ese móvil. Se permite (familias, quien no tiene WhatsApp y usa el de
+        un compañero...): cada una recibe su propio mensaje con su nombre y su enlace secreto."""
         num = telefono_wa(telefono)
-        for p in D.personas():
-            if p["id"] != salvo_id and num and telefono_wa(p["telefono"]) == num:
-                return p
-        return None
+        return [p for p in D.personas() if num and p["id"] != salvo_id and telefono_wa(p["telefono"]) == num]
+
+    def compartidos(personas):
+        """{id: [nombres con los que comparte móvil]}"""
+        por_num = {}
+        for p in personas:
+            if telefono_wa(p["telefono"]):
+                por_num.setdefault(telefono_wa(p["telefono"]), []).append(p)
+        return {p["id"]: [o["nombre"] for o in grupo if o["id"] != p["id"]]
+                for grupo in por_num.values() if len(grupo) > 1 for p in grupo}
+
+    def ya_apuntada(nombre, telefono):
+        """Misma persona dos veces (mismo nombre y mismo móvil): seguramente ha pulsado dos veces."""
+        return any(p["nombre"].casefold() == nombre.casefold() for p in con_mismo_movil(telefono))
 
     # ---------------------------------------------------------------- público
     @app.get("/")
@@ -221,8 +235,8 @@ def create_app(test_config=None):
         if not telefono_wa(telefono):
             flash("Escribe tu móvil: por WhatsApp te llegará a quién le regalas.", "error")
             return redirect(url_for("inicio") + "#apuntarse")
-        if movil_repetido(telefono):
-            flash("Ese móvil ya está apuntado. Si eres tú, abre el enlace que te dio la web "
+        if ya_apuntada(nombre, telefono):
+            flash(f"{nombre} ya está apuntado/a con ese móvil. Si eres tú, abre el enlace que te dio la web "
                   "o pide a un organizador que te lo reenvíe.", "error")
             return redirect(url_for("inicio") + "#apuntarse")
         db = D.get_db()
@@ -330,11 +344,12 @@ def create_app(test_config=None):
         personas = D.personas()
         vistos, repetidos = {}, set()
         for p in personas:
-            for k in (p["nombre"].casefold(), telefono_wa(p["telefono"])):
-                if k and k in vistos:
-                    repetidos.add(k)
-                vistos[k] = True
+            k = p["nombre"].casefold()
+            if k in vistos:
+                repetidos.add(k)
+            vistos[k] = True
         return render_template("admin/panel.html", personas=personas, repetidos=repetidos, telefono_wa=telefono_wa,
+                               compartido=compartidos(personas),
                                con_pistas=sum(1 for p in personas if p["deseos"]),
                                sin_movil=sum(1 for p in personas if not telefono_wa(p["telefono"])))
 
@@ -365,8 +380,8 @@ def create_app(test_config=None):
         if len(nombre) < 2:
             flash("Escribe al menos el nombre.", "error")
             return redirect(url_for("admin"))
-        if movil_repetido(telefono):
-            flash(f"El móvil {telefono} ya está apuntado.", "error")
+        if ya_apuntada(nombre, telefono):
+            flash(f"{nombre} ya está apuntado/a con ese móvil.", "error")
             return redirect(url_for("admin"))
         D.get_db().execute("INSERT INTO personas (nombre, token, telefono, deseos) VALUES (?, ?, ?, ?)",
                            (nombre, D.nuevo_token(), telefono, limpiar_deseos(request.form.get("deseos"))))
@@ -390,11 +405,8 @@ def create_app(test_config=None):
             if len(nombre) >= 2:
                 db.execute("UPDATE personas SET nombre=? WHERE id=?", (nombre, pid))
             if "telefono" in request.form:
-                tel = limpiar_telefono(request.form.get("telefono"))
-                if tel and movil_repetido(tel, salvo_id=pid):
-                    flash(f"El móvil {tel} ya lo tiene otra persona.", "error")
-                else:
-                    db.execute("UPDATE personas SET telefono=? WHERE id=?", (tel, pid))
+                db.execute("UPDATE personas SET telefono=? WHERE id=?",
+                           (limpiar_telefono(request.form.get("telefono")), pid))
         db.commit()
         return redirect(request.form.get("volver") or (url_for("admin") + "#personas"))
 
@@ -450,7 +462,7 @@ def create_app(test_config=None):
             return redirect(url_for("admin_sorteo") + ("#envios" if accion in ("desmarcar",) else ""))
         personas = D.personas()
         return render_template("admin/sorteo.html", personas=personas, exclusiones=D.exclusiones(),
-                               telefono_wa=telefono_wa,
+                               telefono_wa=telefono_wa, compartido=compartidos(personas),
                                enviados=sum(1 for p in personas if p["enviado"]),
                                vistos=sum(1 for p in personas if p["visto"]))
 
