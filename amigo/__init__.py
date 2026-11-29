@@ -612,6 +612,43 @@ def create_app(test_config=None):
                         headers={"Content-Disposition": f"attachment; filename={nombre}",
                                  "Cache-Control": "no-store"})
 
+    FRASE_REINICIO = "EMPEZAR DE CERO"
+
+    @app.post("/admin/reiniciar")
+    @solo_admin
+    def admin_reiniciar():
+        """Deja la instalación lista para otra edición: borra participantes, pistas, exclusiones y el
+        sorteo. Mantiene título, textos, presupuesto, Telegram y demás ajustes. Antes guarda una copia
+        automática en copias/. Pide escribir la frase de confirmación."""
+        escrito = " ".join((request.form.get("frase") or "").split()).upper()
+        if escrito != FRASE_REINICIO:
+            flash(f"Para empezar de cero escribe exactamente «{FRASE_REINICIO}». No se ha borrado nada.", "error")
+            return redirect(url_for("admin_ajustes") + "#reinicio")
+        previa = copias.guardar_previa(app.config["DATA_DIR"], "empezar-de-cero")
+        db = D.get_db()
+        n = db.execute("SELECT COUNT(*) FROM personas").fetchone()[0]
+        db.execute("DELETE FROM asignaciones")
+        db.execute("DELETE FROM exclusiones")
+        db.execute("DELETE FROM personas")
+        db.execute("DELETE FROM sqlite_sequence WHERE name='personas'")
+        for k in ("sorteo_hecho", "sorteo_informe", "asignaciones_vistas"):
+            D.guardar_ajuste(k, "")
+        D.guardar_ajuste("estado", "abierta")
+        if request.form.get("fechas"):           # las del año pasado ya no sirven (y cerrarían solas)
+            for k in ("cierre_dt", "entrega_dt", "fecha_entrega"):
+                D.guardar_ajuste(k, "")
+            D.guardar_ajuste("cuenta_atras", "no")
+        db.commit()
+        g.pop("aj", None)
+        a = aj()
+        telegram.enviar_en_segundo_plano(a["telegram_token"], a["telegram_chats"],
+                                         f"🧹 <b>{telegram.html.escape(a['titulo'])}</b>\nSe ha empezado de cero "
+                                         f"({n} participantes borrados). Copia previa: copias/{previa}")
+        flash(f"🧹 Todo a cero: {n} participantes borrados e inscripciones abiertas. "
+              f"Lo de antes está guardado en el servidor en copias/{previa}."
+              + (" Revisa las fechas y el título para la nueva edición." if request.form.get("fechas") else ""), "ok")
+        return redirect(url_for("admin_ajustes"))
+
     @app.post("/admin/importar")
     @solo_admin
     def admin_importar():

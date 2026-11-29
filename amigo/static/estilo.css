@@ -374,3 +374,6 @@ details.plegable summary { cursor: pointer; font-weight: 600; color: var(--vino)
 .informe ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .informe li { padding: 8px 12px; background: #fff; border: 1px solid var(--linea); border-radius: 10px; }
 .lista-asignaciones .flecha { color: var(--oro); font-weight: 700; margin: 0 4px; }
+.tarjeta.peligro { border-color: #f4c7c3; }
+.btn.rojo { background: var(--rojo); box-shadow: 0 6px 16px -8px rgba(179,38,30,.7); }
+.btn.rojo:hover { background: #8f1f18; }

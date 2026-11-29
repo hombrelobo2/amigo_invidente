@@ -125,5 +125,22 @@
       <button class="btn bloque-movil">⬆️ Importar copia</button>
     </form>
   </div>
+
+  <form method="post" action="{{ url_for('admin_reiniciar') }}" class="tarjeta peligro" style="margin-top:16px; scroll-margin-top:120px" id="reinicio">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <h3>🧹 Empezar de cero</h3>
+    <p class="ayuda" style="margin-top:-4px">Para usar la misma web el año que viene. <b>Borra</b> a todos los participantes, sus pistas,
+      las exclusiones y el sorteo, y vuelve a abrir las inscripciones. <b>Se mantienen</b> el título, los textos, el presupuesto,
+      Telegram y el resto de ajustes. Antes se guarda una copia automática en el servidor (y si quieres, descarga tú otra arriba).</p>
+    <label style="font-weight:400; display:flex; gap:8px; align-items:flex-start; margin:0 0 12px">
+      <input type="checkbox" name="fechas" value="1" checked style="margin-top:4px">
+      <span>Borrar también las fechas (cierre, entrega y cuenta atrás)</span></label>
+    <div class="campo">
+      <label for="frase">Escribe <b>EMPEZAR DE CERO</b> para confirmar</label>
+      <input type="text" id="frase" name="frase" autocomplete="off" autocapitalize="characters" spellcheck="false"
+             placeholder="EMPEZAR DE CERO" required data-frase="EMPEZAR DE CERO">
+    </div>
+    <button class="btn rojo bloque-movil" data-boton-frase disabled>🧹 Borrar todo y empezar de cero</button>
+  </form>
 </section>
 {% endblock %}

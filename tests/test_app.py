@@ -227,6 +227,21 @@ def test_flujo_completo():
     assert re.search(r"/s/([\w-]+)", ta).group(1) != re.search(r"/s/([\w-]+)", tl).group(1)
     assert "compartido con" in c.get("/admin/sorteo").text
     assert "solo para" not in unquote(c.post(f"/admin/enviar/{eva}", data={"_csrf": tok}).headers["Location"])
+    # empezar de cero: sin la frase no borra nada; con ella, todo a cero menos los ajustes
+    n_avisos = len(avisos)
+    r = c.post("/admin/reiniciar", data={"_csrf": tok, "frase": "empezar"}, follow_redirects=True)
+    assert "No se ha borrado nada" in r.text and len(_personas(app)) == 7
+    r = c.post("/admin/reiniciar", data={"_csrf": tok, "frase": "  empezar   de cero ", "fechas": "1"}, follow_redirects=True)
+    assert "Todo a cero: 7 participantes borrados" in r.text
+    assert not _personas(app) and not _asignaciones(app)
+    assert any(f.startswith("antes-de-empezar-de-cero-") for f in os.listdir(os.path.join(tmp, "copias")))
+    assert len(avisos) == n_avisos + 1 and "empezado de cero" in avisos[-1]
+    r = c.get("/")
+    assert "Inscripciones abiertas" in r.text and "Amigo Invidente OLA" in r.text and "20 €" in r.text
+    assert "Me apunto" in r.text and m.get(f"/s/{secreto}").status_code == 404
+    t = _csrf(m.get("/").text)
+    r = m.post("/apuntarse", data={"_csrf": t, "nombre": "Nueva Edición", "telefono": "699000111"})
+    assert r.status_code == 302 and len(_personas(app)) == 1
     print("OK")
 
 

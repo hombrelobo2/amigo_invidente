@@ -4,7 +4,7 @@ Amigo invisible de la empresa desde el móvil: la gente se apunta con nombre, ap
 
 - **Repo:** https://github.com/hombrelobo2/amigo_invidente (rama `main`, GPL-3.0, «Code por Hombrelobo»)
 - **Origen:** fork de CestaOLA 1.3.1 (`659e1e6`): misma estética, CSRF, cookie de persona, cuenta atrás, cierre automático, Telegram y copias.
-- **Versión actual:** 1.1.0
+- **Versión actual:** 1.2.0
 
 ---
 
@@ -47,7 +47,7 @@ tests/test_app.py   prueba de extremo a extremo
 
 **Público:** cabecera con estado, presupuesto, entrega y cuenta atrás; «Cómo funciona» en 3 pasos; quién se ha apuntado (nombre + inicial) o solo el número; formulario (nombre y apellidos obligatorios, móvil obligatorio, pistas opcionales). Varias personas pueden compartir móvil; solo se rechaza la misma persona dos veces (mismo nombre y móvil). `/yo/<token>`: pistas editables siempre, guardar enlace, borrarse mientras esté abierto, botón al secreto tras el sorteo. `/s/<secreto>`: sobre que se toca para descubrir el nombre, pistas del amigo (se actualizan si las cambia), presupuesto y entrega. Marca `visto` la primera vez.
 
-**Panel:** Participantes (cifras, cerrar/reabrir, alta manual, editar nombre/móvil, ver pistas, 💬 mandar el enlace personal, CSV sin resultado) · Sorteo (exclusiones, sortear con inscripciones cerradas y ≥3 personas, 💬 Enviar por persona → marca enviado y abre wa.me, progreso enviados/abiertos, anular con confirmación) · Ajustes (textos, plazo, cuenta atrás, portada, Telegram, copia).
+**Panel:** Participantes (cifras, cerrar/reabrir, alta manual, editar nombre/móvil, ver pistas, 💬 mandar el enlace personal, CSV sin resultado) · Sorteo (exclusiones, sortear con inscripciones cerradas y ≥3 personas, 💬 Enviar por persona → marca enviado y abre wa.me, progreso enviados/abiertos, anular con confirmación) · Ajustes (textos, plazo, cuenta atrás, portada, resultado visible o no, Telegram, copia, **empezar de cero**).
 
 ## Decisiones
 
@@ -55,7 +55,8 @@ tests/test_app.py   prueba de extremo a extremo
 
 - **Resultado en el panel** (1.1.0), según Ajustes: *invisible* (nadie), *con contraseña* (por defecto: hay que reescribirla y marcar una casilla en cada consulta, no queda en la sesión) o *visible directamente*. Cada consulta queda registrada («Última consulta») y se avisa por Telegram. Las exclusiones incumplidas se marcan ⚠.
 - **Informe del sorteo** (1.1.0): nº de asignados, círculos (y parejas que se regalan entre sí), exclusiones respetadas o cuántas no se han podido evitar. Si no hay reparto perfecto ya no da error: incumple las menos posibles (búsqueda limitada a ~3 s).
-- El mensaje de WhatsApp no lleva el nombre del amigo. Si un admin con sesión abre un `/s/…`, se le pide confirmar («Soy X, enséñamelo») y no cuenta como visto. La copia `.zip` y la BD sí contienen el resultado (se avisa en Ajustes).
+- El mensaje de WhatsApp no lleva el nombre del amigo.
+- **Empezar de cero** (1.2.0, Ajustes, al final): escribir «EMPEZAR DE CERO» (sin distinguir mayúsculas ni espacios; el botón se activa solo con la frase y el servidor la vuelve a comprobar). Borra participantes, pistas, exclusiones y sorteo; reinicia la numeración; abre inscripciones. Mantiene título, textos, presupuesto, Telegram y demás ajustes. Casilla (marcada) para borrar también fechas y cuenta atrás. Antes guarda `copias/antes-de-empezar-de-cero-….zip` y avisa por Telegram. Si un admin con sesión abre un `/s/…`, se le pide confirmar («Soy X, enséñamelo») y no cuenta como visto. La copia `.zip` y la BD sí contienen el resultado (se avisa en Ajustes).
 - Con el sorteo hecho no se puede reabrir, dar de alta ni borrar: hay que **anular** (los enlaces secretos antiguos dejan de valer y hay que reenviar).
 - Reabrir a mano con el cierre automático vencido desactiva el cierre automático.
 - Páginas `/yo`, `/s` y admin con `Cache-Control: no-store` y `Referrer-Policy: no-referrer`.
@@ -71,6 +72,7 @@ Todo en español; móvil primero; versión en `VERSION` y en cada commit («1.0.
 | 1.0.0 | Fork de CestaOLA: inscripción, cierre/cuenta atrás, sorteo con exclusiones, WhatsApp con enlace secreto |
 | 1.0.1 | Varias personas pueden tener el mismo móvil |
 | 1.1.0 | Informe del sorteo; ver asignaciones (invisible / con contraseña / visible); exclusiones imposibles: se incumplen las mínimas |
+| 1.2.0 | Empezar de cero con confirmación escrita y copia previa |
 
 ## Pendiente / ideas
 

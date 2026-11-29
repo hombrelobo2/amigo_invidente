@@ -72,4 +72,12 @@
       }, 300);
     });
   });
+
+  // Empezar de cero: el botón solo se activa al escribir la frase exacta
+  document.querySelectorAll('input[data-frase]').forEach(function (inp) {
+    var btn = inp.form.querySelector('[data-boton-frase]');
+    function normal(t) { return t.trim().replace(/\s+/g, ' ').toUpperCase(); }
+    function pintar() { btn.disabled = normal(inp.value) !== inp.dataset.frase; }
+    inp.addEventListener('input', pintar); pintar();
+  });
 })();

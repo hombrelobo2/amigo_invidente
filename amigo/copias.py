@@ -58,18 +58,24 @@ def importar(data_dir, fichero):
         if integra != "ok":
             return False, "La base de datos está dañada (integrity_check)."
 
-        dir_copias = os.path.join(data_dir, "copias")
-        os.makedirs(dir_copias, exist_ok=True)
-        previa = os.path.join(dir_copias, f"antes-de-importar-{datetime.now().strftime('%Y%m%d-%H%M%S')}.zip")
-        with open(previa, "wb") as f:
-            f.write(exportar(data_dir))
+        previa = guardar_previa(data_dir, "importar")
 
         src = sqlite3.connect(nueva)
         dst = sqlite3.connect(ruta_bd(data_dir))
         src.backup(dst)
         dst.close(); src.close()
     return True, (f"Copia importada: {n} participantes. Lo que había antes está guardado en el servidor "
-                  f"en copias/{os.path.basename(previa)}.")
+                  f"en copias/{previa}.")
+
+
+def guardar_previa(data_dir, motivo):
+    """Copia automática en DATA_DIR/copias antes de importar o de empezar de cero. Devuelve el nombre."""
+    dir_copias = os.path.join(data_dir, "copias")
+    os.makedirs(dir_copias, exist_ok=True)
+    nombre = f"antes-de-{motivo}-{datetime.now().strftime('%Y%m%d-%H%M%S')}.zip"
+    with open(os.path.join(dir_copias, nombre), "wb") as f:
+        f.write(exportar(data_dir))
+    return nombre
 
 
 def resumen(data_dir):
