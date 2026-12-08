@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Amigo Invidente para Portainer (Stacks → Add stack → Web editor, o Repository con este archivo).
+# La imagen se construye directamente desde GitHub: no hace falta clonar nada.
+# Cambia solo lo marcado con  <-- CAMBIA
+#
+# Variables opcionales en «Environment variables» de Portainer:
+#   AMIGO_ADMIN_PASSWORD   contraseña de /admin (si no la pones, se genera y sale en el registro del contenedor «amigo-invidente»)
+
+x-amigo: &amigo
+  build:
+    context: https://github.com/hombrelobo2/amigo_invidente.git#main
+  image: amigo-invidente:local
+  pull_policy: build            # construir siempre, nunca buscar en Docker Hub
+  restart: unless-stopped
+  environment:
+    TZ: Europe/Madrid
+    PUID: "1000"
+    PGID: "1000"
+    AMIGO_DATA: /data
+    AMIGO_ADMIN_PASSWORD: ${AMIGO_ADMIN_PASSWORD:-}
+    AMIGO_BASE_URL: https://amigo.net2wolf.uk           # <-- CAMBIA: dominio público (va en los enlaces de WhatsApp)
+    AMIGO_COOKIE_SECURE: "1"                            # 0 solo para probar por http://IP:puerto (con 1 el login por IP falla)
+    AMIGO_COPIA_HORA: "03:10"
+  volumes:
+    - amigo-invidente-datos:/data
+
+services:
+  web:
+    <<: *amigo
+    container_name: amigo-invidente
+    ports:
+      - "8510:8000"                                     # <-- CAMBIA el de la izquierda si 8510 está ocupado
+
+  copia:
+    <<: *amigo
+    container_name: amigo-invidente-copia
+    depends_on: [web]
+    command: ["python", "-m", "amigo.programador"]
+    healthcheck:
+      disable: true
+
+volumes:
+  amigo-invidente-datos:

@@ -59,6 +59,48 @@ bash /opt/amigo/deploy/copia.sh        # copia en /root
 journalctl -u amigo -f
 ```
 
+## 🐳 Con Docker (alternativa a systemd)
+
+Dos contenedores con la misma imagen: **`web`** (la app, gunicorn) y **`copia`** (la copia nocturna por Telegram). Los datos viven en `/data` dentro del contenedor.
+
+**Con Portainer** (lo más sencillo): *Stacks → Add stack → Web editor*, pega [`docker-compose.portainer.yml`](docker-compose.portainer.yml), cambia lo marcado con `<-- CAMBIA` (dominio y, si hace falta, el puerto) y *Deploy the stack*. La imagen se construye directamente desde GitHub (`pull_policy: build`), los datos van al volumen `amigo-invidente-datos` y la web queda en el puerto **8510**. La contraseña de admin va en *Environment variables* (`AMIGO_ADMIN_PASSWORD`); si no la pones, se genera y sale en el registro del contenedor `amigo-invidente`. Después: proxy en el NPM a `IP:8510`, entrar **por el dominio** (con `AMIGO_COOKIE_SECURE=1` el login por `http://IP:puerto` falla) y, si vienes de otra instalación, *Ajustes → Copia de seguridad → Importar* (el NPM necesita `client_max_body_size 25m;`). Para actualizar, si Portainer no coge lo nuevo: borra la imagen `amigo-invidente:local` y vuelve a desplegar el stack.
+
+**Con `git clone` + `.env`:**
+```bash
+curl -fsSL https://get.docker.com | sh          # si no tienes Docker
+git clone https://github.com/hombrelobo2/amigo_invidente amigo && cd amigo
+cp .env.example .env && nano .env               # dominio, puerto, contraseña…
+bash deploy/docker-actualizar.sh                # construye y arranca
+docker compose logs web | grep contraseña      # si no pusiste contraseña de admin
+```
+
+**Pasar una instalación con systemd a Docker** (misma máquina, mismos datos y mismo puerto; el proxy no cambia):
+```bash
+cd /opt/amigo && git pull
+bash deploy/docker-migrar.sh
+```
+Vuelta atrás: `docker compose down && systemctl enable --now amigo amigo-copia.timer`.
+
+**Actualizar:** `bash deploy/docker-actualizar.sh` (también vale `deploy/actualizar.sh`, que detecta Docker). **Registro:** `docker compose logs -f`. Si Docker va dentro de un LXC de Proxmox: `pct set <id> --features nesting=1,keyctl=1` y reinicia el LXC.
+
+### Puertos y variables
+
+| Variable | Dónde | Por defecto | Para qué |
+|---|---|---|---|
+| `PUERTO` | `.env` | `8510` | Puerto de la máquina → 8000 del contenedor (en Portainer, el `8510:8000` del compose) |
+| `DATOS` | `.env` | `./datos` | Carpeta de la máquina montada en `/data` (en Portainer, volumen `amigo-invidente-datos`) |
+| `PUID` / `PGID` | `.env` / compose | `1000` | Usuario y grupo con los que corre la app (no corre como root) |
+| `TZ` | `.env` / compose | `Europe/Madrid` | Zona horaria (cierre automático, cuenta atrás, copia) |
+| `AMIGO_COPIA_HORA` | `.env` / compose | `03:10` | Hora de la copia nocturna por Telegram (si está activada en Ajustes) |
+| `AMIGO_ADMIN_PASSWORD` | `.env` / variables de Portainer | se genera | Contraseña de `/admin`; la generada se guarda en `/data/.admin_password` y sale en el registro |
+| `AMIGO_SECRET_KEY` | `.env` | se genera | Firma de sesiones; la generada se guarda en `/data/.secret_key` |
+| `AMIGO_BASE_URL` | `.env` / compose | — | Dominio público: va en los enlaces personales y en los secretos de WhatsApp |
+| `AMIGO_COOKIE_SECURE` | `.env` / compose | `1` | `1` con HTTPS; `0` solo para probar por `http://IP:puerto` |
+| `AMIGO_DATA` | imagen | `/data` | Carpeta de datos dentro del contenedor (no hace falta tocarla) |
+| `AMIGO_COMMIT` | imagen (`GIT_COMMIT` al construir) | — | Commit que sale en el pie (sin él, solo la versión) |
+
+Con systemd (`install.sh`) el puerto es **8001** y las variables `AMIGO_*` están en `/etc/amigo/amigo.env`.
+
 ## 🧪 Desarrollo
 
 ```bash

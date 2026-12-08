@@ -242,6 +242,13 @@ def test_flujo_completo():
     t = _csrf(m.get("/").text)
     r = m.post("/apuntarse", data={"_csrf": t, "nombre": "Nueva Edición", "telefono": "699000111"})
     assert r.status_code == 302 and len(_personas(app)) == 1
+    # Docker: hora de la copia nocturna
+    from datetime import datetime as _d
+    from amigo import programador
+    assert programador.hora_programada("03:10") == (3, 10) and programador.hora_programada("25:99") == (3, 10)
+    assert programador.hora_programada(None) == (3, 10)
+    assert programador.siguiente(_d(2026, 12, 8, 2, 0), 3, 10) == _d(2026, 12, 8, 3, 10)
+    assert programador.siguiente(_d(2026, 12, 8, 3, 10), 3, 10) == _d(2026, 12, 9, 3, 10)
     print("OK")
 
 

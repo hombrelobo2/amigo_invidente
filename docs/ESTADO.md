@@ -4,7 +4,7 @@ Amigo invisible de la empresa desde el móvil: la gente se apunta con nombre, ap
 
 - **Repo:** https://github.com/hombrelobo2/amigo_invidente (rama `main`, GPL-3.0, «Code por Hombrelobo»)
 - **Origen:** fork de CestaOLA 1.3.1 (`659e1e6`): misma estética, CSRF, cookie de persona, cuenta atrás, cierre automático, Telegram y copias.
-- **Versión actual:** 1.2.0
+- **Versión actual:** 1.3.0
 
 ---
 
@@ -19,6 +19,44 @@ Amigo invisible de la empresa desde el móvil: la gente se apunta con nombre, ap
 | Cookies | `amigo_persona` (persona del móvil) y `amigo_sesion` (sesión): no chocan con CestaOLA |
 | Temporizador | `amigo-copia.timer` a las 03:10 (CestaOLA usa las 03:00) |
 | Publicación | Pendiente: host nuevo en NPM (192.168.1.4) → `http://192.168.1.14:8001`, Let's Encrypt, Force SSL; CNAME en Cloudflare |
+
+## Docker / Portainer (1.3.0)
+
+Instalación prevista: **Portainer** en el host Docker **192.168.1.5**, *Stacks → Add stack → Web editor* con `docker-compose.portainer.yml`, y luego importar la copia desde *Ajustes → Copia de seguridad*. El repo es **público** desde el 08-12-2026 (necesario para que Portainer construya desde GitHub sin credenciales).
+
+### Puertos en uso
+
+| Máquina | Puerto | Qué |
+|---|---|---|
+| Host Docker 192.168.1.5 | 8000 | ocupado (otro servicio previo) |
+| Host Docker 192.168.1.5 | 8500 | CestaOLA (Docker) |
+| Host Docker 192.168.1.5 | **8510** | **Amigo Invidente (Docker)** → 8000 dentro del contenedor |
+| LXC 114 (192.168.1.14) | 8000 | CestaOLA (systemd) |
+| LXC 114 (192.168.1.14) | 8001 | Amigo Invidente (systemd) |
+| LXC 114 (192.168.1.14) | 8080 / 8443 | Home Dojo |
+
+### Variables
+
+| Variable | Por defecto | Para qué |
+|---|---|---|
+| `PUERTO` | 8510 | Puerto de la máquina (solo `docker-compose.yml` + `.env`) |
+| `DATOS` | `./datos` | Carpeta de datos de la máquina (Portainer: volumen `amigo-invidente-datos`) |
+| `PUID` / `PGID` | 1000 | Usuario de la app dentro del contenedor |
+| `TZ` | Europe/Madrid | Zona horaria |
+| `AMIGO_COPIA_HORA` | 03:10 | Copia nocturna (servicio `copia`, `amigo/programador.py`) |
+| `AMIGO_ADMIN_PASSWORD` | se genera en `/data/.admin_password` | Contraseña de `/admin` |
+| `AMIGO_SECRET_KEY` | se genera en `/data/.secret_key` | Firma de sesiones |
+| `AMIGO_BASE_URL` | — | Dominio público (enlaces de WhatsApp) |
+| `AMIGO_COOKIE_SECURE` | 1 | 0 solo para probar por IP |
+| `AMIGO_DATA` | /data | Carpeta de datos dentro del contenedor |
+| `AMIGO_COMMIT` | — | Commit del pie (`GIT_COMMIT` al construir) |
+
+### Archivos
+`Dockerfile` (python:3.12-slim + tzdata), `docker/entrypoint.sh` (crea `copias/`, clave y contraseña persistentes, `chown` si hace falta, `HOME=/tmp`, `setpriv` a PUID:PGID), `docker-compose.yml` (con `.env`), `docker-compose.portainer.yml` (construye desde GitHub, `pull_policy: build`), `amigo/programador.py` (sustituye al temporizador), `.env.example`, `.dockerignore`, `deploy/docker-actualizar.sh`, `deploy/docker-migrar.sh`. `deploy/actualizar.sh` delega en Docker si existe `/opt/amigo/.env` y el servicio systemd no está habilitado (sin tocar sus 5 primeras líneas).
+
+### Decisiones
+- **Clave y contraseña generadas de forma atómica** (`leer_o_crear` en el entrypoint: se escribe aparte y se enlaza con `os.link`). Los dos contenedores arrancan a la vez; en CestaOLA cada uno podía generar una contraseña distinta y enseñar en su registro una que luego no valía. **Pendiente de llevar a CestaOLA.**
+- Sin `fotos/` ni `tickets/`: Amigo solo tiene la BD y `copias/`.
 
 ---
 
@@ -73,6 +111,7 @@ Todo en español; móvil primero; versión en `VERSION` y en cada commit («1.0.
 | 1.0.1 | Varias personas pueden tener el mismo móvil |
 | 1.1.0 | Informe del sorteo; ver asignaciones (invisible / con contraseña / visible); exclusiones imposibles: se incumplen las mínimas |
 | 1.2.0 | Empezar de cero con confirmación escrita y copia previa |
+| 1.3.0 | Docker y Portainer (puerto 8510), copia nocturna con `amigo.programador`, contraseña generada sin carreras |
 
 ## Pendiente / ideas
 

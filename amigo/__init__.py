@@ -48,7 +48,7 @@ def version():
         else:
             commit = head
     except OSError:
-        pass
+        commit = os.environ.get("AMIGO_COMMIT", "")   # en Docker no hay .git: lo pasa la imagen
     return num, commit[:7]
 
 
