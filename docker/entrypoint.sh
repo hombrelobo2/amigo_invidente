@@ -16,7 +16,7 @@ import os, secrets, sys
 ruta, tipo = sys.argv[1], sys.argv[2]
 if not os.path.isfile(ruta) or os.path.getsize(ruta) == 0:
     valor = secrets.token_hex(32) if tipo == "hex" else secrets.token_urlsafe(9)
-    tmp = f"{ruta}.{os.getpid()}"
+    tmp = f"{ruta}.{secrets.token_hex(6)}"      # no el PID: en cada contenedor el proceso suele ser el mismo número
     viejo = os.umask(0o077)
     with open(tmp, "w") as f:
         f.write(valor + "\n")

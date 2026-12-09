@@ -4,7 +4,7 @@ Amigo invisible de la empresa desde el móvil: la gente se apunta con nombre, ap
 
 - **Repo:** https://github.com/hombrelobo2/amigo_invidente (rama `main`, GPL-3.0, «Code por Hombrelobo»)
 - **Origen:** fork de CestaOLA 1.3.1 (`659e1e6`): misma estética, CSRF, cookie de persona, cuenta atrás, cierre automático, Telegram y copias.
-- **Versión actual:** 1.3.0
+- **Versión actual:** 1.3.1
 
 ---
 
@@ -31,6 +31,7 @@ Instalación prevista: **Portainer** en el host Docker **192.168.1.5**, *Stacks 
 | Host Docker 192.168.1.5 | 8000 | ocupado (otro servicio previo) |
 | Host Docker 192.168.1.5 | 8500 | CestaOLA (Docker) |
 | Host Docker 192.168.1.5 | **8510** | **Amigo Invidente (Docker)** → 8000 dentro del contenedor |
+| Host Docker 192.168.1.5 | 8520 | Gestión Menú (Docker) |
 | LXC 114 (192.168.1.14) | 8000 | CestaOLA (systemd) |
 | LXC 114 (192.168.1.14) | 8001 | Amigo Invidente (systemd) |
 | LXC 114 (192.168.1.14) | 8080 / 8443 | Home Dojo |
@@ -57,6 +58,7 @@ Instalación prevista: **Portainer** en el host Docker **192.168.1.5**, *Stacks 
 ### Decisiones
 - **Clave y contraseña generadas de forma atómica** (`leer_o_crear` en el entrypoint: se escribe aparte y se enlaza con `os.link`). Los dos contenedores arrancan a la vez; en CestaOLA cada uno podía generar una contraseña distinta y enseñar en su registro una que luego no valía. **Pendiente de llevar a CestaOLA.**
 - Sin `fotos/` ni `tickets/`: Amigo solo tiene la BD y `copias/`.
+- (1.3.1) El temporal de `leer_o_crear` lleva un nombre al azar: con el PID chocaba, porque en los dos contenedores el proceso suele tener el mismo número. Y SQLite espera hasta 15 s (`timeout=15`) para que los dos contenedores puedan preparar la base de datos a la vez («database is locked»). Encontrado al probar Gestión Menú.
 
 ---
 
@@ -112,6 +114,7 @@ Todo en español; móvil primero; versión en `VERSION` y en cada commit («1.0.
 | 1.1.0 | Informe del sorteo; ver asignaciones (invisible / con contraseña / visible); exclusiones imposibles: se incumplen las mínimas |
 | 1.2.0 | Empezar de cero con confirmación escrita y copia previa |
 | 1.3.0 | Docker y Portainer (puerto 8510), copia nocturna con `amigo.programador`, contraseña generada sin carreras |
+| 1.3.1 | Docker: arranque simultáneo de web y copia sin errores (temporal al azar, espera en SQLite) |
 
 ## Pendiente / ideas
 

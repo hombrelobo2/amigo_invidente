@@ -73,7 +73,7 @@ def ruta_bd(data_dir):
 
 def get_db():
     if "db" not in g:
-        g.db = sqlite3.connect(ruta_bd(current_app.config["DATA_DIR"]))
+        g.db = sqlite3.connect(ruta_bd(current_app.config["DATA_DIR"]), timeout=15)
         g.db.row_factory = sqlite3.Row
         g.db.execute("PRAGMA foreign_keys = ON")
     return g.db
@@ -87,7 +87,8 @@ def close_db(_exc=None):
 
 def init_db(app):
     os.makedirs(app.config["DATA_DIR"], exist_ok=True)
-    con = sqlite3.connect(ruta_bd(app.config["DATA_DIR"]))
+    # timeout: en Docker «web» y «copia» arrancan a la vez y los dos preparan la base de datos
+    con = sqlite3.connect(ruta_bd(app.config["DATA_DIR"]), timeout=15)
     con.execute("PRAGMA journal_mode = WAL")
     con.executescript(SCHEMA)
     # Migraciones de versiones anteriores (ALTER TABLE si falta la columna)
