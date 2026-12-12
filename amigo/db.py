@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS personas (
     deseos TEXT NOT NULL DEFAULT '',     -- pistas para quien le regala
     secreto TEXT UNIQUE,                 -- enlace oculto /s/<secreto> (se crea en cada sorteo)
     enviado TEXT,                        -- cuándo se le mandó el WhatsApp
-    visto TEXT,                          -- cuándo abrió su amigo invidente por primera vez
+    visto TEXT,                          -- cuándo tocó el sobre por primera vez (no basta con abrir la página)
     creado TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 
@@ -60,6 +60,7 @@ DEFAULTS = {
     "sorteo_informe": "",          # JSON con el informe del sorteo (cuántos, círculos, exclusiones...)
     "ver_asignaciones": "clave",   # ocultas | clave (con contraseña) | visibles: si el panel enseña quién regala a quién
     "asignaciones_vistas": "",     # última vez que un organizador consultó quién regala a quién
+    "visto_por_toque": "1",        # marca de la migración de 1.3.4 (ver init_db)
     "telegram_token": "",
     "telegram_chats": "",
     "telegram_copia": "0",
@@ -97,6 +98,10 @@ def init_db(app):
                       ("enviado", "TEXT"), ("visto", "TEXT")):
         if col not in cols:
             con.execute(f"ALTER TABLE personas ADD COLUMN {col} {tipo}")
+    # 1.3.4: «visto» antes se marcaba al abrir la página, y la vista previa de WhatsApp la abre sola al enviar.
+    # Esas marcas no son fiables: se borran una sola vez (cuando aún no existe el ajuste «visto_por_toque»).
+    if not con.execute("SELECT 1 FROM ajustes WHERE clave = 'visto_por_toque'").fetchone():
+        con.execute("UPDATE personas SET visto = NULL")
     for k, v in DEFAULTS.items():
         con.execute("INSERT OR IGNORE INTO ajustes (clave, valor) VALUES (?, ?)", (k, v))
     con.commit()

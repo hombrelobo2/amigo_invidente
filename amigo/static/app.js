@@ -59,6 +59,12 @@
       dentro.hidden = !abrir; tapa.hidden = abrir;
       b.classList.toggle('abierto', abrir);
       document.querySelectorAll('[data-tras-revelar]').forEach(function (t) { t.hidden = !abrir; });
+      // Avisar de que lo ha visto (una vez): así el panel no cuenta las vistas previas de WhatsApp
+      if (abrir && b.dataset.visto && !b.dataset.avisado) {
+        b.dataset.avisado = '1';
+        var datos = new FormData(); datos.append('_csrf', b.dataset.csrf);
+        try { fetch(b.dataset.visto, { method: 'POST', body: datos, credentials: 'same-origin' }); } catch (e) {}
+      }
       b.setAttribute('aria-expanded', abrir ? 'true' : 'false');
     });
   });

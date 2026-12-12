@@ -182,6 +182,9 @@ def test_flujo_completo():
     r = c.get(f"/s/{secreto}")
     assert "enséñamelo" in r.text and nombres[asign[eva]] not in r.text
 
+    # La vista previa de WhatsApp descarga el enlace al enviarlo: eso NO cuenta como visto
+    assert app.test_client().get(f"/s/{secreto}").status_code == 200
+    assert "👀 visto" not in c.get("/admin/sorteo").text and "0/7" in c.get("/admin/sorteo").text
     # Eva lo abre desde su móvil
     m = app.test_client()
     r = m.get(f"/s/{secreto}")
@@ -200,7 +203,15 @@ def test_flujo_completo():
               "Eva Díaz": "Nada de colonias"}.get(nombres[asign[eva]])
     if pistas:
         assert pistas in r.text
-    assert "👀" in c.get("/admin/sorteo").text
+    assert "👀 visto" not in c.get("/admin/sorteo").text           # abrir la página tampoco
+    r = m.post(f"/s/{secreto}/visto", data={"_csrf": "nada"})
+    assert r.status_code == 400                                       # sin su CSRF, no
+    tk = re.search(r'data-csrf="([^"]+)"', m.get(f"/s/{secreto}").text).group(1)
+    assert m.post(f"/s/{secreto}/visto", data={"_csrf": tk}).status_code == 204   # al tocar el sobre
+    assert "👀 visto" in c.get("/admin/sorteo").text and "1/7" in c.get("/admin/sorteo").text.split("WhatsApp enviados")[1][:200]
+    # un organizador con sesión que lo toca no cuenta
+    tka = re.search(r'data-csrf="([^"]+)"', c.get(f"/s/{secreto}?soy=yo").text).group(1)
+    assert c.post(f"/s/{secreto}/visto", data={"_csrf": tka}).status_code == 204
     # su página personal enlaza al secreto, y las pistas ya no se cambian
     r = m.get(f"/yo/{tokens['Eva Díaz']}")
     assert f"/s/{secreto}" in r.text and "no se pueden cambiar" in r.text and "Guardar pistas" not in r.text

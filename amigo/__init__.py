@@ -306,14 +306,24 @@ def create_app(test_config=None):
             abort(404)
         # Un organizador con sesión no lo ve sin querer (abre enlaces de otros todo el rato)
         aviso_admin = session.get("admin") and request.args.get("soy") != "yo"
-        if not aviso_admin and not persona["visto"] and not session.get("admin"):
-            D.get_db().execute("UPDATE personas SET visto=? WHERE id=?",
-                               (datetime.now().strftime("%Y-%m-%d %H:%M"), persona["id"]))
-            D.get_db().commit()
+        # Abrir la página NO cuenta como «abierto»: WhatsApp (y otros) la descargan solos para hacer la
+        # vista previa del enlace al enviarlo. Cuenta cuando la persona toca el sobre (secreto_visto).
         resp = make_response(render_template("secreto.html", persona=persona, amigo=amigo,
                                              aviso_admin=aviso_admin, secreto=secreto))
         recordar_persona(resp, persona["token"], sustituir=False)
         return resp
+
+    @app.post("/s/<secreto>/visto")
+    def secreto_visto(secreto):
+        """Lo llama la página al tocar el sobre (los robots de vista previa no ejecutan JavaScript)."""
+        persona = D.persona_por_secreto(secreto)
+        if not persona or not aj()["sorteado"]:
+            abort(404)
+        if not persona["visto"] and not session.get("admin"):
+            D.get_db().execute("UPDATE personas SET visto=? WHERE id=?",
+                               (datetime.now().strftime("%Y-%m-%d %H:%M"), persona["id"]))
+            D.get_db().commit()
+        return "", 204
 
     @app.get("/olvidar")
     def olvidar():

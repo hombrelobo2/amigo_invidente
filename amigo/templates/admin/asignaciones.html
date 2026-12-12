@@ -12,7 +12,7 @@
           <b>{{ f.da_nombre }}</b> <span class="flecha">→</span> <b>{{ f.re_nombre }}</b>
           {% if (f.da_id, f.re_id) in conflictos %}<div class="repetido">⚠ Exclusión no respetada</div>{% endif %}
         </div>
-        <span class="peq">{% if f.visto %}<span class="estado confirmado">👀 abierto</span>{% elif f.enviado %}<span class="estado pendiente">✓ enviado</span>{% else %}<span class="muted">sin enviar</span>{% endif %}</span>
+        <span class="peq">{% if f.visto %}<span class="estado confirmado">👀 visto</span>{% elif f.enviado %}<span class="estado pendiente">✓ enviado</span>{% else %}<span class="muted">sin enviar</span>{% endif %}</span>
       </li>
       {% endfor %}
     </ul>

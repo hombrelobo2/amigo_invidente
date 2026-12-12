@@ -61,7 +61,7 @@
     <div class="tarjeta" id="envios" style="margin-top:16px">
       <div class="progreso-envios">
         <div class="cifra"><b>{{ enviados }}/{{ personas|length }}</b><span>WhatsApp enviados</span></div>
-        <div class="cifra"><b>{{ vistos }}/{{ personas|length }}</b><span>ya lo han abierto 👀</span></div>
+        <div class="cifra"><b>{{ vistos }}/{{ personas|length }}</b><span>ya lo han visto 👀</span></div>
       </div>
       <p class="muted peq">Pulsa 💬 en cada persona: se abre WhatsApp con su mensaje y su enlace secreto ya escritos; solo tienes que darle a enviar.
         El mensaje <b>no</b> dice a quién le regala, así que puedes mandarlo sin enterarte. Si varias personas comparten móvil, a ese número le llega un mensaje por persona, cada uno con su nombre.</p>
@@ -71,8 +71,8 @@
           <div class="que">
             <b>{{ p.nombre }}</b>
             <div class="peq muted">{{ p.telefono or 'sin móvil' }}{% if compartido[p.id] %} · 📱 compartido con {{ compartido[p.id]|join(', ') }}{% endif %}
-              {% if p.visto %} · <span class="estado confirmado">👀 abierto {{ p.visto[5:16] }}</span>
-              {% elif p.enviado %} · <span class="estado pendiente">✓ enviado {{ p.enviado[5:16] }}</span>{% endif %}</div>
+              {% if p.visto %} · <span class="estado confirmado">👀 visto {{ p.visto|fecha }}</span>
+              {% elif p.enviado %} · <span class="estado pendiente">✓ enviado {{ p.enviado|fecha }}</span>{% endif %}</div>
           </div>
           {% if telefono_wa(p.telefono) %}
           <form method="post" action="{{ url_for('admin_enviar', pid=p.id) }}" target="_blank" data-enviado>
