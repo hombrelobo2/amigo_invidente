@@ -270,6 +270,9 @@ def create_app(test_config=None):
         persona = D.persona_por_token(token)
         if not persona:
             abort(404)
+        if aj()["sorteado"]:     # con el sorteo hecho las pistas quedan fijas
+            flash("El sorteo ya está hecho: las pistas no se pueden cambiar.", "error")
+            return redirect(url_for("yo", token=token))
         D.get_db().execute("UPDATE personas SET deseos=? WHERE id=?",
                            (limpiar_deseos(request.form.get("deseos")), persona["id"]))
         D.get_db().commit()

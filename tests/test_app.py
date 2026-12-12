@@ -201,8 +201,15 @@ def test_flujo_completo():
     if pistas:
         assert pistas in r.text
     assert "👀" in c.get("/admin/sorteo").text
-    # su página personal enlaza al secreto
-    assert f"/s/{secreto}" in m.get(f"/yo/{tokens['Eva Díaz']}").text
+    # su página personal enlaza al secreto, y las pistas ya no se cambian
+    r = m.get(f"/yo/{tokens['Eva Díaz']}")
+    assert f"/s/{secreto}" in r.text and "no se pueden cambiar" in r.text and "Guardar pistas" not in r.text
+    with m.session_transaction() as ses:          # (en la página ya no hay formulario del que sacar el CSRF)
+        ses["_csrf"] = "prueba"
+    r = m.post(f"/yo/{tokens['Eva Díaz']}/deseos", data={"_csrf": "prueba", "deseos": "Ahora quiero un coche"},
+               follow_redirects=True)
+    assert "no se pueden cambiar" in r.text and "Ahora quiero un coche" not in r.text
+    assert "qué te gustaría" not in m.get(f"/s/{secreto}").text
     assert m.get("/s/inventado").status_code == 404
 
     # copia de seguridad: exportar e importar

@@ -28,16 +28,24 @@
 {% endif %}
 
 <section>
+  {% if aj.sorteado %}
+  <div class="tarjeta">
+    <h3>🎈 Mis pistas</h3>
+    <p class="muted">El sorteo ya está hecho: las pistas no se pueden cambiar.</p>
+    {% if persona.deseos %}<p class="pistas">{{ persona.deseos }}</p>{% else %}<p class="muted">No dejaste pistas.</p>{% endif %}
+  </div>
+  {% else %}
   <form method="post" action="{{ url_for('yo_deseos', token=persona.token) }}" class="tarjeta">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <h3>🎈 Mis pistas</h3>
-    <p class="muted">Lo que te gustaría (o lo que no). Las ve solo quien te regala, y las puedes cambiar hasta el día de la entrega.</p>
+    <p class="muted">Lo que te gustaría (o lo que no). Las ve solo quien te regala, y las puedes cambiar hasta que se haga el sorteo.</p>
     <div class="campo">
       <textarea name="deseos" maxlength="800" rows="4" aria-label="Mis pistas"
                 placeholder="Me encanta el café, leo novela negra, nada de colonias…">{{ persona.deseos }}</textarea>
     </div>
     <button class="btn bloque-movil">💾 Guardar pistas</button>
   </form>
+  {% endif %}
 </section>
 
 <section>
