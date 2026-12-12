@@ -186,6 +186,14 @@ def test_flujo_completo():
     m = app.test_client()
     r = m.get(f"/s/{secreto}")
     assert r.status_code == 200 and nombres[asign[eva]] in r.text and "Toca para descubrirlo" in r.text
+    # privacidad: antes de tocar el sobre no se ve nada que delate al amigo (ni su nombre ni si tiene pistas);
+    # el nombre está una sola vez, dentro del sobre, y las pistas en un bloque oculto
+    amigo = nombres[asign[eva]]
+    assert r.text.count(amigo.split()[0]) == 1
+    i = r.text.index('id="revelado" hidden'); j = r.text.index("</button>", i)
+    assert amigo in r.text[i:j]
+    k = r.text.index('data-tras-revelar hidden')
+    assert "Sus pistas" in r.text[k:] and "Sus pistas" not in r.text[:k]
     assert r.headers["Cache-Control"].startswith("no-store")
     # pistas del amigo (si tiene)
     pistas = {"Ana García López": "Café y novela negra", "Luis Pérez": "Chocolate negro", "Marta Ruiz": "Plantas",

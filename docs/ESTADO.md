@@ -4,7 +4,7 @@ Amigo invisible de la empresa desde el móvil: la gente se apunta con nombre, ap
 
 - **Repo:** https://github.com/hombrelobo2/amigo_invidente (rama `main`, GPL-3.0, «Code por Hombrelobo»)
 - **Origen:** fork de CestaOLA 1.3.1 (`659e1e6`): misma estética, CSRF, cookie de persona, cuenta atrás, cierre automático, Telegram y copias.
-- **Versión actual:** 1.3.1
+- **Versión actual:** 1.3.2
 
 ---
 
@@ -96,6 +96,7 @@ tests/test_app.py   prueba de extremo a extremo
 - **Resultado en el panel** (1.1.0), según Ajustes: *invisible* (nadie), *con contraseña* (por defecto: hay que reescribirla y marcar una casilla en cada consulta, no queda en la sesión) o *visible directamente*. Cada consulta queda registrada («Última consulta») y se avisa por Telegram. Las exclusiones incumplidas se marcan ⚠.
 - **Informe del sorteo** (1.1.0): nº de asignados, círculos (y parejas que se regalan entre sí), exclusiones respetadas o cuántas no se han podido evitar. Si no hay reparto perfecto ya no da error: incumple las menos posibles (búsqueda limitada a ~3 s).
 - El mensaje de WhatsApp no lleva el nombre del amigo.
+- **Nada del amigo antes de tocar el sobre** (1.3.2): la tarjeta de pistas, presupuesto y entrega está oculta hasta tocarlo. Antes se veía debajo y, sin pistas, decía «*Nombre* no ha dejado pistas», con lo que se descubría el nombre sin tocar (y las pistas podían delatarlo). El nombre del amigo solo aparece una vez en la página, dentro del sobre; la prueba lo comprueba.
 - **Empezar de cero** (1.2.0, Ajustes, al final): escribir «EMPEZAR DE CERO» (sin distinguir mayúsculas ni espacios; el botón se activa solo con la frase y el servidor la vuelve a comprobar). Borra participantes, pistas, exclusiones y sorteo; reinicia la numeración; abre inscripciones. Mantiene título, textos, presupuesto, Telegram y demás ajustes. Casilla (marcada) para borrar también fechas y cuenta atrás. Antes guarda `copias/antes-de-empezar-de-cero-….zip` y avisa por Telegram. Si un admin con sesión abre un `/s/…`, se le pide confirmar («Soy X, enséñamelo») y no cuenta como visto. La copia `.zip` y la BD sí contienen el resultado (se avisa en Ajustes).
 - Con el sorteo hecho no se puede reabrir, dar de alta ni borrar: hay que **anular** (los enlaces secretos antiguos dejan de valer y hay que reenviar).
 - Reabrir a mano con el cierre automático vencido desactiva el cierre automático.
@@ -115,6 +116,7 @@ Todo en español; móvil primero; versión en `VERSION` y en cada commit («1.0.
 | 1.2.0 | Empezar de cero con confirmación escrita y copia previa |
 | 1.3.0 | Docker y Portainer (puerto 8510), copia nocturna con `amigo.programador`, contraseña generada sin carreras |
 | 1.3.1 | Docker: arranque simultáneo de web y copia sin errores (temporal al azar, espera en SQLite) |
+| 1.3.2 | Privacidad: las pistas del amigo (o que no tiene) solo se ven después de tocar el sobre |
 
 ## Pendiente / ideas
 

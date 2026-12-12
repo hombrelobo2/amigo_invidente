@@ -58,6 +58,7 @@
       var abrir = dentro.hidden;
       dentro.hidden = !abrir; tapa.hidden = abrir;
       b.classList.toggle('abierto', abrir);
+      document.querySelectorAll('[data-tras-revelar]').forEach(function (t) { t.hidden = !abrir; });
       b.setAttribute('aria-expanded', abrir ? 'true' : 'false');
     });
   });

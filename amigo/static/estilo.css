@@ -377,3 +377,4 @@ details.plegable summary { cursor: pointer; font-weight: 600; color: var(--vino)
 .tarjeta.peligro { border-color: #f4c7c3; }
 .btn.rojo { background: var(--rojo); box-shadow: 0 6px 16px -8px rgba(179,38,30,.7); }
 .btn.rojo:hover { background: #8f1f18; }
+[data-tras-revelar][hidden] { display: none !important; }
